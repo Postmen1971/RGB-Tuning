@@ -6,61 +6,180 @@
 <meta name="theme-color" content="#000000">
 <title>RGB-Tuning · Beamer kalibrieren</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark; --ok: #66bb6a; --warn: #ffb74d; --info: #8ab4f8; --bg2: #141414; --line: #262626; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #000; color: #eee; font: 16px/1.4 -apple-system, system-ui, Roboto, sans-serif; }
-  #intro { padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
-  h1 { font-size: 26px; margin: 8px 0 4px; }
-  .bars { display: flex; gap: 6px; margin: 12px 0 18px; } .bars span { flex: 1; height: 8px; border-radius: 4px; }
-  ol { padding-left: 20px; } li { margin: 6px 0; color: #ccc; }
-  button { font: inherit; border: 0; border-radius: 12px; padding: 14px 18px; background: #2a2a2a; color: #fff; }
-  button.primary { background: #1e88e5; width: 100%; font-size: 18px; font-weight: 600; margin-top: 12px; }
-  #app { display: none; height: 100%; flex-direction: column; }
-  #view { position: relative; flex: 1 1 auto; min-height: 0; background: #000; }
-  video, #ov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-  #panel { flex: 0 0 auto; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); background: #111; border-top: 1px solid #222; }
-  #step { color: #9aa; font-size: 14px; }
-  #head { font-size: 22px; font-weight: 700; margin: 2px 0 8px; }
-  #gauge { position: relative; height: 10px; border-radius: 5px; margin: 6px 0 10px;
-           background: linear-gradient(90deg, #e53935, #fbc02d 30%, #43a047 45%, #43a047 55%, #fbc02d 70%, #e53935); }
-  #gauge i { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; background: #fff; border-radius: 2px; }
-  #gaugeLbl { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-top: -6px; }
-  #details { white-space: pre-line; font-size: 14px; color: #bbb; max-height: 30vh; overflow: auto; }
-  #hint { margin-top: 8px; font-size: 14px; color: #8ab4f8; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; font: 16px/1.45 -apple-system, system-ui, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+  a { color: var(--info); }
+  b { color: #fff; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: #2a2a2a; color: #fff; cursor: pointer; }
+  button:active { filter: brightness(1.3); }
+  button.primary { background: #1e88e5; font-weight: 600; }
+  .muted { color: #8a8a8a; }
+  .small { font-size: 13px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row > button { flex: 1; }
+
+  /* ---------- Start */
+  .page { padding: calc(20px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 4px 0 2px; }
+  h2 { font-size: 18px; margin: 22px 0 6px; }
+  .bars { display: flex; gap: 6px; margin: 10px 0 14px; } .bars span { flex: 1; height: 6px; border-radius: 3px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .card { text-align: left; padding: 14px; background: var(--bg2); border: 2px solid var(--line); border-radius: 14px; }
+  .card .ic { font-size: 26px; display: block; }
+  .card .nm { font-weight: 700; font-size: 17px; display: block; margin-top: 4px; }
+  .card .sb { color: #999; font-size: 13px; }
+  .card.sel { border-color: #1e88e5; background: #0d2338; }
+  ol, ul { padding-left: 22px; margin: 6px 0; } li { margin: 6px 0; color: #ccc; }
+  details { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  #start { width: 100%; font-size: 18px; padding: 15px; margin-top: 14px; }
   #err { color: #ef9a9a; white-space: pre-line; }
-  @media (orientation: landscape) and (max-height: 560px) {
-    #app { flex-direction: row; } #panel { width: 42%; height: 100%; overflow: auto; border-top: 0; border-left: 1px solid #222; }
+
+  /* ---------- Messen */
+  #measure { position: fixed; inset: 0; display: flex; flex-direction: column; background: #000; }
+  #view { position: relative; flex: 1 1 auto; min-height: 0; }
+  #video, #ov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #camInfo { position: absolute; left: 8px; top: calc(6px + env(safe-area-inset-top)); font-size: 11px; color: #aaa; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 8px; }
+  #turn { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: rgba(30,136,229,.9); color: #fff; padding: 6px 12px; border-radius: 10px; font-size: 14px; white-space: nowrap; }
+  #panel { flex: 0 0 auto; max-height: 58%; overflow: auto; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: #101010; border-top: 1px solid var(--line); }
+  #pills { display: flex; gap: 5px; margin-bottom: 8px; }
+  #pills span { flex: 1; text-align: center; font-size: 13px; padding: 4px 0; border-radius: 8px; background: #1d1d1d; color: #888; border: 1px solid transparent; }
+  #pills span.cur { border-color: #1e88e5; color: #fff; }
+  #pills span.ok { background: #1b3a1e; color: var(--ok); }
+  #pills span.todo { background: #3a2a12; color: var(--warn); }
+  #step { color: #9aa; font-size: 13px; }
+  #head { font-size: 21px; font-weight: 700; margin: 1px 0 4px; line-height: 1.25; }
+  #status { font-size: 13px; color: var(--info); min-height: 18px; }
+  #status.warn { color: var(--warn); }
+  #gauge { position: relative; height: 10px; border-radius: 5px; margin: 10px 0 4px;
+           background: linear-gradient(90deg, #e53935, #fbc02d 30%, #43a047 44%, #43a047 56%, #fbc02d 70%, #e53935); }
+  #needle { position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; background: #fff; border-radius: 2px; box-shadow: 0 0 4px #000; transition: left .3s; }
+  #gaugeLbl { display: flex; justify-content: space-between; font-size: 11px; color: #888; }
+  #viz { margin: 8px 0 2px; }
+  .stairs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .stairs span { text-align: center; font-size: 12px; padding: 5px 0; border-radius: 6px; border: 1px dashed #444; color: #666; }
+  .stairs span.on { border: 1px solid #9e9e9e; color: #fff; background: #2b2b2b; }
+  .stairs span.tgt { box-shadow: inset 0 -3px 0 #1e88e5; }
+  .legend { font-size: 11px; color: #888; margin-top: 3px; }
+  .bar { display: grid; grid-template-columns: 76px 1fr 58px; align-items: center; gap: 8px; font-size: 12px; margin: 5px 0; }
+  .bar .tr { position: relative; height: 8px; background: #2a2a2a; border-radius: 4px; }
+  .bar .tol { position: absolute; top: 0; bottom: 0; background: #2e5d32; border-radius: 4px; }
+  .bar .mid { position: absolute; top: -3px; bottom: -3px; left: 50%; width: 1px; background: #777; }
+  .bar .mk { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; background: #fff; border-radius: 2px; transition: left .3s; }
+  .bar .v { text-align: right; color: #ccc; }
+  #menuHint { font-size: 13px; color: #bbb; margin-top: 8px; padding: 8px 10px; background: #181818; border-radius: 10px; white-space: pre-line; }
+  #menuHint b { color: #8ab4f8; font-weight: 600; }
+  #more { margin: 8px 0 0; padding: 8px 12px; }
+  #details { white-space: pre-line; font-size: 13px; color: #bbb; margin-top: 6px; }
+  #panel .row button { padding: 10px 8px; font-size: 14px; }
+  @media (orientation: landscape) {
+    #measure { flex-direction: row; }
+    #panel { width: 42%; min-width: 290px; max-width: 460px; max-height: none; height: 100%; border-top: 0; border-left: 1px solid var(--line);
+             padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 12px; }
+    #head { font-size: 19px; }
   }
+
+  /* ---------- Merkzettel */
+  #notes .res { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+  #notes .res div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  #notes .res .k { color: #999; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chips button { padding: 6px 12px; font-size: 14px; border-radius: 16px; background: #1d1d1d; border: 1px solid var(--line); }
+  .chips button.sel { border-color: #1e88e5; background: #0d2338; }
+  .field { margin: 10px 0; }
+  .field label { display: block; font-size: 13px; color: #aaa; margin-bottom: 3px; }
+  .field input { width: 100%; font: inherit; color: #fff; background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 10px 12px; }
+  .field .hint { font-size: 12px; color: var(--info); margin-top: 3px; }
+  #savedInfo { min-height: 20px; }
+
+  /* ---------- Profil-Blatt */
+  #sheet { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  #sheet .box { background: #161616; width: 100%; max-width: 720px; max-height: 88%; overflow: auto; border-radius: 16px 16px 0 0;
+                padding: 16px 18px calc(18px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
+  #sheet h2 { margin-top: 4px; }
 </style>
 </head>
 <body>
-<div id="intro">
+
+<!-- ======================= Start ======================= -->
+<div id="intro" class="page">
   <h1>RGB-Tuning</h1>
   <div class="bars"><span style="background:#e53935"></span><span style="background:#43a047"></span><span style="background:#1e88e5"></span></div>
-  <p>Diese Seite misst das Bild deines Beamers mit der Handykamera und sagt dir, was du im Bildmenü einstellen sollst.</p>
-  <ol>
-    <li>Im Beamer-Menü einen neutralen Bildmodus wählen (z.&nbsp;B. <b>Film</b>, <b>Kino</b> oder <b>Benutzer</b>). Dynamischen Kontrast, KI-Bild und Energiesparen ausschalten.</li>
-    <li>Raum abdunkeln. Handy aus etwa 2–3&nbsp;m Abstand halten (am besten aufstützen), das ganze Bild im Sucher.</li>
-    <li>In der RGB-Tuning-App auf dem Beamer mit <b>▶</b> durch die 4 Testbilder schalten. Die Seite erkennt jedes Bild automatisch.</li>
-    <li>Den Wert im Beamer-Menü langsam verstellen, bis hier <b style="color:#66bb6a">✓</b> erscheint.</li>
-  </ol>
-  <button class="primary" id="start">Kamera starten</button>
-  <p id="err"></p>
-  <p style="color:#777;font-size:13px">Eine Handykamera ist kein Messgerät. Die Werte sind gute Richtwerte, keine Profi-Kalibrierung. Es werden keine Bilder hochgeladen, alles läuft auf deinem Handy.</p>
+  <p>Kalibriert das Bild deines Beamers mit der Handykamera: Helligkeit, Kontrast, Farbtemperatur und Farbe. Wofür stellst du das Bild ein?</p>
+  <div id="cards" class="cards"></div>
+
+  <section id="prep" hidden>
+    <h2 id="prepTitle">Vorbereitung</h2>
+    <p class="small muted">Im Bildmenü des Beamers einstellen, bevor du misst:</p>
+    <ol id="prepList"></ol>
+    <details><summary>Für alle Profile wichtig</summary><ul id="commonList"></ul></details>
+    <details><summary>So misst du richtig</summary><ul id="tipList"></ul></details>
+    <button class="primary" id="start">Kamera starten</button>
+    <p id="err"></p>
+  </section>
+
+  <p><a href="#" id="openNotes">Gespeicherte Werte ansehen</a></p>
+  <p class="small muted">Eine Handykamera ist kein Messgerät. Helligkeit und Kontrast misst sie sehr zuverlässig, Farbe gut, den Weißpunkt nur grob. Es werden keine Bilder hochgeladen, alles läuft auf deinem Handy.</p>
 </div>
 
-<div id="app">
-  <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
+<!-- ======================= Messen ======================= -->
+<div id="measure" hidden>
+  <div id="view">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="ov"></canvas>
+    <div id="camInfo"></div>
+    <div id="turn" hidden>Handy quer halten</div>
+  </div>
   <div id="panel">
+    <div id="pills"></div>
     <div id="step">Suche Testbild …</div>
     <div id="head">Kamera auf den Beamer richten</div>
-    <div id="gaugeWrap" style="display:none"><div id="gauge"><i id="needle"></i></div><div id="gaugeLbl"><span>zu niedrig</span><span>ideal</span><span>zu hoch</span></div></div>
-    <div id="details"></div>
-    <div id="hint"></div>
+    <div id="status"></div>
+    <div id="gaugeWrap" hidden>
+      <div id="gauge"><i id="needle"></i></div>
+      <div id="gaugeLbl"><span></span><span></span><span></span></div>
+    </div>
+    <div id="viz"></div>
+    <div id="menuHint" hidden></div>
+    <details id="more" hidden><summary>Details</summary><div id="details"></div></details>
+    <div class="row">
+      <button id="btnNotes">Werte notieren</button>
+      <button id="btnInfo">Profil &amp; Tipps</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= Merkzettel ======================= -->
+<div id="notes" class="page" hidden>
+  <h1 id="notesTitle">Meine Werte</h1>
+  <div id="notesChips" class="chips"></div>
+  <div id="notesResults"></div>
+  <p class="small muted">Trag hier die Werte ein, die im Bildmenü deines Beamers stehen. Die Messergebnisse stehen jeweils darunter.</p>
+  <form id="notesForm" onsubmit="return false"></form>
+  <div class="row">
+    <button class="primary" id="saveNotes">Speichern</button>
+    <button id="shareNotes">Teilen</button>
+  </div>
+  <p id="savedInfo" class="small muted"></p>
+  <div class="row"><button id="notesBack">Zurück</button></div>
+</div>
+
+<!-- ======================= Profil-Blatt ======================= -->
+<div id="sheet" hidden>
+  <div class="box">
+    <div id="sheetBody"></div>
+    <div class="row">
+      <button id="changeProfile">Profil wechseln</button>
+      <button class="primary" id="sheetClose">Weiter messen</button>
+    </div>
   </div>
 </div>
 
 <script src="jsQR.js"></script>
-<script src="app.js"></script>
+<script src="measure.js?v=3"></script>
+<script src="profiles.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

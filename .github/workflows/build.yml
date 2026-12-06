@@ -3,7 +3,7 @@ name: APK bauen
 on:
   push:
     branches: [ main ]
-    paths-ignore: [ 'docs/**', 'README.md' ]
+    paths-ignore: [ 'docs/**', 'tools/**', 'README.md' ]
   workflow_dispatch:
 
 permissions:

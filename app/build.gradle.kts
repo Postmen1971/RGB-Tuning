@@ -7,19 +7,32 @@ android {
     namespace = "com.rgbtuning.app"
     compileSdk = 35
 
+    // Laufende Nummer des GitHub-Builds: jede neue APK hat eine hoehere Versionsnummer
+    val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
     defaultConfig {
         applicationId = "com.rgbtuning.app"
         minSdk = 22
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = buildNumber
+        versionName = "0.2.$buildNumber"
+    }
+
+    signingConfigs {
+        create("release") {
+            // Fester Schluessel im Repo, damit jede neue APK dieselbe Signatur hat und sich als Update
+            // ueber die installierte App installieren laesst. Bewusst kein Geheimnis: reines Hobby-Projekt.
+            storeFile = file("rgbtuning.keystore")
+            storePassword = "rgbtuning"
+            keyAlias = "rgbtuning"
+            keyPassword = "rgbtuning"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signiert mit dem Debug-Schluessel, damit die APK ohne eigenen Keystore installierbar ist.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

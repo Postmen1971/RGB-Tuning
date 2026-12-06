@@ -1,0 +1,123 @@
+/* RGB-Tuning: Profile, Vorbereitung und Texte zu den Schritten.
+ * Menünamen orientieren sich am XGIMI Horizon 20 Pro (Google TV). Je nach Firmware heißen sie leicht anders. */
+'use strict';
+
+var PROFILES = {
+  film: {
+    name: 'Film', icon: '🎬', sub: 'abends, Raum dunkel',
+    prep: [
+      'Bildmodus: <b>Film</b>. Ab Werk der genaueste Modus deines Beamers.',
+      'Farbtemperatur: <b>D65</b>',
+      'Gamma: <b>2.4</b> (Norm für dunkle Räume)',
+      'Helligkeitsstufe (Laser): <b>5–7</b>, Boost aus. Reicht im Dunkeln, Schwarz wird tiefer, der Lüfter leiser.',
+      'MEMC (Zwischenbilder): <b>Aus</b> für echtes 24p-Kinobild. Stört dich Ruckeln bei Schwenks: Niedrig.',
+      'Rauschunterdrückung: <b>Aus</b> (bei schwachen Quellen Niedrig)'
+    ],
+    fields: { mode: 'Film', temp: 'D65', gamma: '2.4', laser: '5–7, Boost aus', memc: 'Aus', nr: 'Aus',
+              dyn: 'Aus', dble: 'Aus (nach der Messung optional Niedrig)' },
+    stepNotes: { 1: 'Film-Profil: Tiefes Schwarz ist hier wichtiger als maximale Schattenzeichnung. „Ab Stufe 3“ ist für dunkle Räume ideal.' }
+  },
+  tv: {
+    name: 'TV & Serien', icon: '📺', sub: 'tagsüber, Licht an',
+    prep: [
+      'Bildmodus: <b>TV</b> (oder Benutzer). Ein eigener Modus, damit deine Film-Werte erhalten bleiben.',
+      'Farbtemperatur: <b>D65</b>',
+      'Gamma: <b>2.2</b> (für Räume mit etwas Licht)',
+      'Helligkeitsstufe (Laser): <b>8–10</b>, Boost nach Bedarf',
+      'MEMC: <b>Niedrig</b> (optional, macht TV-Sendungen ruhiger)',
+      'Rauschunterdrückung: <b>Niedrig</b> (hilft bei TV und schwachen Streams)',
+      'Miss bei dem Licht, bei dem du schaust. Die Kamera sieht dann dasselbe wie du.'
+    ],
+    fields: { mode: 'TV', temp: 'D65', gamma: '2.2', laser: '8–10', memc: 'Niedrig', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
+    stepNotes: { 1: 'Bei Licht im Raum empfiehlt die Seite oft eine höhere Helligkeit als im Film-Profil. Das ist richtig so, sonst gehen Schatten im Restlicht unter.' }
+  },
+  sport: {
+    name: 'Sport', icon: '⚽', sub: 'flüssige Bewegung',
+    prep: [
+      'Bildmodus: <b>Sport</b>, falls vorhanden, sonst TV oder Benutzer',
+      'Farbtemperatur: <b>D65</b>',
+      'Gamma: <b>2.2</b>',
+      'Helligkeitsstufe (Laser): <b>10</b>, Boost an (tagsüber)',
+      'MEMC: <b>Mittel</b> für flüssige Kameraschwenks. „Hoch“ erzeugt eher Schlieren um Spieler und Ball.',
+      'Rauschunterdrückung: <b>Niedrig</b>',
+      'Nach der Messung darf die Sättigung 1–2 Schritte höher, wenn dir der Rasen zu blass ist. Mehr nicht, sonst werden Gesichter rot.',
+      'Miss bei dem Licht, bei dem du Sport schaust.'
+    ],
+    fields: { mode: 'Sport (oder TV)', temp: 'D65', gamma: '2.2', laser: '10 + Boost', memc: 'Mittel', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
+    stepNotes: { 1: 'Bei Licht im Raum empfiehlt die Seite oft eine höhere Helligkeit als im Film-Profil. Das ist richtig so.',
+                 4: 'Sport: Wenn ✓ erscheint, darfst du 1–2 Schritte höher gehen, bis der Rasen kräftig wirkt. Mehr nicht, sonst werden Gesichter rot.' }
+  },
+  game: {
+    name: 'Gaming', icon: '🎮', sub: 'geringe Verzögerung',
+    prep: [
+      'Bildmodus: <b>Spiel</b>. Geringste Verzögerung (laut Test ca. 3 ms bei 4K/60), MEMC und Rauschfilter gehen automatisch aus.',
+      'Farbtemperatur: <b>D65</b>',
+      'Gamma: <b>2.2</b> (im dunklen Raum 2.4)',
+      'Black Equalizer: <b>Aus</b> für ein korrektes Bild. Nur für Shooter an, er hellt Schatten bewusst auf.',
+      'HDR-Kalibrierung der Konsole bzw. des PCs zusätzlich dort durchführen.'
+    ],
+    fields: { mode: 'Spiel', temp: 'D65', gamma: '2.2', laser: 'nach Raumlicht', memc: 'Aus (automatisch)',
+              nr: 'Aus (automatisch)', dyn: 'Aus', dble: 'Aus' },
+    stepNotes: { 1: 'Black Equalizer muss für die Messung aus sein, sonst stimmt die Helligkeit nicht.' }
+  }
+};
+
+var COMMON_PREP = [
+  'Dynamischer Kontrast und KI-Bildoptimierung: <b>Aus</b>. Beide verändern das Bild je nach Szene und verfälschen die Messung.',
+  'Dynamische Schwarzwertverbesserung (DBLE): für die Messung <b>Aus</b>.',
+  'High-Power-Modus: <b>Aus</b> (laut Tests Grünstich und laut).',
+  'Farbraum: <b>Auto/Nativ</b>, damit normale Inhalte nicht übersättigt erscheinen.',
+  'Trapezkorrektur möglichst <b>aus</b>: Beamer gerade ausrichten und Lens-Shift/Zoom nutzen. Digitale Korrektur kostet Schärfe.',
+  'Weiße Leinwand: Wandfarbanpassung aus. Farbige Wand: an lassen und damit messen.',
+  'Beamer 10–15 Minuten warmlaufen lassen.',
+  'Der Beamer speichert die Bildwerte je Bildmodus. Kalibriere jeden Modus, den du nutzt, einmal und notiere die Werte hier.',
+  'HDR und Dolby Vision haben eigene Einstellungen. Diese Testbilder gelten für normales Bild (SDR).'
+];
+
+var TIPS = [
+  'Handy <b>quer</b> halten, aus 2–3 m Abstand, am besten von deinem Sitzplatz aus.',
+  'Das ganze Testbild muss ins Kamerabild, aber möglichst groß.',
+  'Handy ruhig halten oder anlehnen. Die Messung läuft automatisch, sobald ein Testbild erkannt ist.',
+  'Nach jeder Änderung am Beamer kurz warten, die Anzeige folgt nach etwa einer Sekunde.',
+  'Für die Farbtemperatur: Chrome auf einem Android-Handy. Safari auf dem iPhone kann den Weißabgleich der Kamera nicht festsetzen.'
+];
+
+var STEP_INFO = {
+  1: { title: 'Helligkeit', menu: 'Bildeinstellungen → Helligkeit',
+       how: 'In 1er-Schritten ändern und kurz warten. Ziel: Stufe 1 unsichtbar, Stufe 2 oder 3 gerade so sichtbar.' },
+  2: { title: 'Kontrast', menu: 'Bildeinstellungen → Kontrast',
+       how: 'So hoch wie möglich, ohne dass helle Stufen verschwinden. Danach Schritt 1 kurz gegenprüfen.' },
+  3: { title: 'Farbtemperatur', menu: 'Farbtemperatur → D65, Feinabstimmung: Weißabgleich (2-Punkt) → Gain Rot/Grün/Blau',
+       how: 'Erst D65 wählen. Gains nur in kleinen Schritten ändern, möglichst nur absenken. Bei RGB-Laser kann die Handykamera Weiß leicht anders sehen als dein Auge: höchstens wenige Schritte verstellen, und wenn Weiß für dich neutral wirkt, ist es gut.' },
+  4: { title: 'Farbe', menu: 'Bildeinstellungen → Farbsättigung',
+       how: 'In 1er-Schritten ändern, bis ✓ erscheint.' },
+  5: { title: 'Schärfe & Fokus', menu: 'Bildeinstellungen → Schärfe · Fokus im Projektor-Menü', eye: true,
+       head: 'Augencheck: Schärfe & Fokus',
+       text: '• Fokus: Autofokus auslösen oder nachstellen, bis die Sterne in allen vier Ecken gleich scharf sind.\n' +
+             '• Schärfe: Die feinen Linien sollen klar sein, aber neben den einzelnen Linien unten dürfen keine hellen oder dunklen Säume entstehen. Meist ist das der Standardwert oder etwas darunter.\n' +
+             '• Rand: Der weiße Rahmen muss an allen vier Seiten vollständig zu sehen sein. Sonst Zoom/Overscan oder Trapez prüfen.\n' +
+             '• Rahmen schief: Beamer gerade ausrichten statt digital zu korrigieren.' },
+  6: { title: 'Kontrolle', menu: '', eye: true,
+       head: 'Augencheck: Gesamtbild',
+       text: '• Grauverlauf oben: gleichmäßig, ohne Farbstich und ohne harte Stufen.\n' +
+             '• Graustufenleiste: alle 21 Felder unterscheidbar, das erste fast schwarz, das letzte weiß.\n' +
+             '• Farbfelder: Hauttöne (oben links) wirken natürlich, Grautöne (unten) neutral.\n' +
+             '• Farbverläufe unten: weich, ohne Streifen.\n\n' +
+             'Passt alles? Dann tippe auf „Werte notieren“ und speichere deine Einstellungen.' }
+};
+
+var NOTE_FIELDS = [
+  { key: 'mode', label: 'Bildmodus' },
+  { key: 'brightness', label: 'Helligkeit', measured: 1 },
+  { key: 'contrast', label: 'Kontrast', measured: 2 },
+  { key: 'temp', label: 'Farbtemperatur' },
+  { key: 'wb', label: 'Weißabgleich R / G / B (Gain)', measured: 3 },
+  { key: 'saturation', label: 'Farbsättigung', measured: 4 },
+  { key: 'sharpness', label: 'Schärfe', measured: 5 },
+  { key: 'gamma', label: 'Gamma' },
+  { key: 'laser', label: 'Helligkeitsstufe (Laser)' },
+  { key: 'memc', label: 'MEMC' },
+  { key: 'nr', label: 'Rauschunterdrückung' },
+  { key: 'dyn', label: 'Dyn. Kontrast / KI-Optimierung' },
+  { key: 'dble', label: 'Dyn. Schwarzwertverbesserung' }
+];
