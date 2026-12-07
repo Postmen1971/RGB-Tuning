@@ -73,7 +73,7 @@
   };
   // Groesste Verschiebung der aeusseren Messpunkte gegenueber einer anderen Lage, in QR-Einheiten (Wackel-Erkennung)
   Mapping.prototype.shift = function (o) {
-    var pts = [[0, 0], [-3.3, -1.6], [3.3, -1.6], [-3.3, 1.6], [3.3, 1.6]], mx = 0;
+    var pts = [[0, 0], [-2.3, -1.6], [2.3, -1.6], [-2.3, 1.6], [2.3, 1.6]], mx = 0;
     for (var i = 0; i < pts.length; i++) mx = Math.max(mx, dist(this.map(pts[i][0], pts[i][1]), o.map(pts[i][0], pts[i][1])));
     return mx / this.unitPx;
   };
@@ -143,9 +143,10 @@
     if (!pat || !pat.fid) return A;
     var f = pat.fid, area = Math.pow(f.size * A.unitPx, 2), marks = [];
     var P = A.p, det = P[0] * P[4] - P[1] * P[3];
+    var bd = pat.img || [-3.84, -2.16, 3.84, 2.16], mg = 0.12;   // Bildrand relativ zur QR-Mitte
     var inside = function (x, y) {      // nur Pixel innerhalb des Testbilds (mit Sicherheitsabstand zum Rand)
       var u = (P[4] * (x - P[2]) - P[1] * (y - P[5])) / det, v = (-P[3] * (x - P[2]) + P[0] * (y - P[5])) / det;
-      return Math.abs(u) < 3.72 && Math.abs(v) < 2.05;
+      return u > bd[0] + mg && u < bd[2] - mg && v > bd[1] + mg && v < bd[3] - mg;
     };
     for (var i = 0; i < f.pts.length; i++) {
       var guess = A.map(f.pts[i][0], f.pts[i][1]);
@@ -262,6 +263,20 @@
 
   function pct(level) { return fmt(level / 255 * 100, 1) + ' %'; }
 
+  // Raumlicht-Check: Wie weit hebt sich die hellste dunkle Stufe vom Schwarz ab? Daraus folgt grob der
+  // Kontrast, den du im Raum wirklich siehst (Beamer-Schwarz plus Restlicht auf der Leinwand).
+  // Richtwert: Die Tonkurve der Handykamera ist nicht genau bekannt.
+  function roomCheck(s) {
+    var i = s.levels.length - 1, c = s.con[i];
+    if (!(c > 0)) return null;
+    var lvl = Math.pow(s.levels[i] / 255, GAMMA);                // Sollhelligkeit der Stufe relativ zu Weiß
+    var k = Math.round(c / lvl / 10) * 10, grade, text;
+    if (k >= 700) { grade = 'ok'; text = 'Raum dunkel genug.'; }
+    else if (k >= 250) { grade = 'mid'; text = 'Etwas Restlicht im Raum. Für Filmabende Licht dimmen; für TV tagsüber ist das normal.'; }
+    else { grade = 'low'; text = 'Viel Licht im Raum: Schwarz wirkt grau und dunkle Details gehen unter. Licht dimmen oder Vorhänge zu, dann neu messen. Für Messungen bei Tageslicht das TV-Profil nehmen.'; }
+    return { contrast: k, grade: grade, text: 'Raumlicht-Check: Kontrast im Raum ca. ' + k.toLocaleString('de-DE') + ' : 1. ' + text };
+  }
+
   function evalBlack(reading, pat) {
     var s = stairData(reading, pat, +1, 0.04), v = s.vis, n = v.length, first = -1;
     for (var i = 0; i < n; i++) if (v[i] && (i === n - 1 || v[i + 1])) { first = i; break; }
@@ -269,8 +284,11 @@
       '.\nZiel: Stufe 1 unsichtbar, Stufe 2 oder 3 gerade so erkennbar.\n' +
       'Kontrast zum Schwarz: ' + s.con.map(function (x) { return Math.round(x * 100) + ' %'; }).join(' / ');
     var res = { viz: { type: 'steps', kind: 'black', levels: s.levels, vis: v }, metric: { first: first } };
+    // Nur wenn die Helligkeit passt (oder Schwarz angehoben ist): sonst sind auch die Stufen abgesenkt
+    res.room = first >= 0 && first <= 2 ? roomCheck(s) : null;
+    if (res.room) res.metric.room = res.room.contrast;
     function out(verdict, head, text, gauge, sum) {
-      res.verdict = verdict; res.head = head; res.details = text + '\n\n' + info; res.gauge = gauge; res.summary = sum; return res;
+      res.verdict = verdict; res.head = head; res.details = text + '\n\n' + info + (res.room ? '\n\n' + res.room.text : ''); res.gauge = gauge; res.summary = sum; return res;
     }
     var T = function (dir, n) { res.todo = [todo('brightness', dir, n)]; };
     if (first < 0) T(1, 5);
@@ -428,7 +446,7 @@
     var tintText = '';
     if (Math.abs(deg) > 3) {
       tintText = '\n\nFarbton weicht ab: Hauttöne wirken eher ' + (deg > 0 ? 'grünlich/gelblich' : 'rötlich/magenta') +
-        '. Optional in der Farbabstimmung beim Hautton den Farbton anpassen (siehe Anweisung oben).';
+        '. Optional im Color Tuner beim Hautton den Farbton anpassen (siehe Anweisung oben).';
     }
     var gamutText = Math.abs(dkB - dkR) > 0.1 ? '\n\nRot und Blau weichen unterschiedlich stark ab. Prüfe zuerst, ob „Farbraum“ auf Auto steht und kein „Lebendig“-Modus aktiv ist.' : '';
     var clipText = '';

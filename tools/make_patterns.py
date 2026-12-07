@@ -10,8 +10,10 @@ import math
 import os
 import sys
 
-import qrcode
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from qr_mini import get_matrix   # eigener QR-Erzeuger, keine Fremdpakete noetig
 
 W, H = 1920, 1080
 VERSION = 2                    # Version 2 hat ein Ausrichtungsmuster -> echte Perspektive auf dem Handy
@@ -19,6 +21,12 @@ MODULES = 17 + 4 * VERSION     # 25 Module
 BOX = 10                       # px pro Modul
 QUIET = 3                      # Ruhezone in Modulen
 UNIT = MODULES * BOX           # 250 px = 1 Einheit
+PREFIX = "RGBT3:"              # Marker-Text. Neue Kennung, weil die Lage der Felder sich geaendert hat:
+                               # die Handy-Seite erkennt so eine veraltete TV-App
+# Mess-Testbilder liegen in den linken zwei Dritteln: rechts blendet der Horizon sein Bildmenue ein
+# (ca. das rechte Drittel). So bleibt das Menue offen, waehrend die Seite misst.
+OX_MEASURE = 640               # x-Position der QR-Mitte (px) bei den Mess-Testbildern
+OX = W / 2                     # aktuelle QR-Mitte, wird je Testbild gesetzt
 URL = "https://postmen1971.github.io/RGB-Tuning/"
 
 OUT, DOCS = sys.argv[1], sys.argv[2]
@@ -31,7 +39,12 @@ def font(size, bold=False):
 
 
 def px(u, v):
-    return W / 2 + u * UNIT, H / 2 + v * UNIT
+    return OX + u * UNIT, H / 2 + v * UNIT
+
+
+def img_bounds():
+    """Bildrand in QR-Einheiten relativ zur QR-Mitte: [links, oben, rechts, unten]."""
+    return [r4(-OX / UNIT), r4(-H / 2 / UNIT), r4((W - OX) / UNIT), r4(H / 2 / UNIT)]
 
 
 def fill_rect(d, cx, cy, w, h, color):
@@ -42,11 +55,7 @@ def fill_rect(d, cx, cy, w, h, color):
 
 def marker(text, dark=0, light=255):
     """QR-Marker Version 2 mit frei waehlbaren Hell/Dunkel-Stufen."""
-    q = qrcode.QRCode(version=VERSION, error_correction=qrcode.constants.ERROR_CORRECT_M,
-                      box_size=BOX, border=QUIET)
-    q.add_data(text)
-    q.make(fit=False)
-    m = q.get_matrix()
+    m = get_matrix(text, VERSION, border=QUIET)
     n = len(m)
     im = Image.new("RGB", (n * BOX, n * BOX), (light,) * 3)
     dr = ImageDraw.Draw(im)
@@ -58,12 +67,12 @@ def marker(text, dark=0, light=255):
 
 
 def paste_center(im, q):
-    im.paste(q, (W // 2 - q.width // 2, H // 2 - q.height // 2))
+    im.paste(q, (round(OX) - q.width // 2, H // 2 - q.height // 2))
 
 
 # Vier Passmarken links und rechts vom QR-Code: weiter aussen liegende Punkte machen die Perspektive
 # auf dem Handy genau (die QR-Ecken allein liegen dafuer zu nah beieinander).
-FID_PTS = [[-2.2, -0.62], [2.2, -0.62], [2.2, 0.62], [-2.2, 0.62]]
+FID_PTS = [[-2.05, -0.62], [2.05, -0.62], [2.05, 0.62], [-2.05, 0.62]]
 FID_SIZE = 0.28
 
 
@@ -124,13 +133,22 @@ def layout_stairs(rows, ps=(0.6, 0.62), gs=(0.5, 0.62)):
 
 
 # ---------------------------------------------------------------- Bild 0: Start
+def centered_frame():
+    global OX
+    OX = W / 2
+
+
 def make_start():
+    centered_frame()
     im = Image.new("RGB", (W, H), (24, 24, 24))
     d = ImageDraw.Draw(im)
-    uq = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=14, border=3)
-    uq.add_data(URL)
-    uq.make(fit=True)
-    q = uq.make_image(fill_color="black", back_color="white").convert("RGB")
+    um = get_matrix(URL, 3, border=3)
+    q = Image.new("RGB", (len(um) * 14, len(um) * 14), (255, 255, 255))
+    qd = ImageDraw.Draw(q)
+    for r, row in enumerate(um):
+        for c, on in enumerate(row):
+            if on:
+                qd.rectangle([c * 14, r * 14, c * 14 + 13, r * 14 + 13], fill=(0, 0, 0))
     im.paste(q, (W // 2 - q.width // 2, H // 2 - q.height // 2 + 10))
     d.text((W / 2, 95), "RGB-Tuning", font=font(64, True), fill=(255, 255, 255), anchor="mm")
     d.text((W / 2, 170), "QR-Code mit der Handykamera scannen (iPhone oder Android)",
@@ -148,16 +166,23 @@ def make_start():
 BLACK_TOP, BLACK_BOTTOM = [2, 4, 6, 8], [11, 14, 18, 24]
 
 
+def measure_frame():
+    global OX
+    OX = OX_MEASURE
+
+
 def make_black():
-    rows = stair_rows(BLACK_TOP, BLACK_BOTTOM, pw=0.8, gw=0.55, h=0.9, y=1.5)
+    measure_frame()
+    rows = stair_rows(BLACK_TOP, BLACK_BOTTOM, pw=0.62, gw=0.42, h=0.9, y=1.5)
     im = Image.new("RGB", (W, H), (0, 0, 0))
     d = ImageDraw.Draw(im)
     draw_stairs(d, rows, lambda p: g(p["level"]))
     draw_fiducials(d, 30)
     # stark gedimmter Marker (so hell wie die hellste Stufe): die Kamera belichtet fuer die dunklen
     # Stufen, ohne dass der Marker ueberstrahlt
-    paste_center(im, marker("RGBT:1", dark=0, light=30))
-    return im, {"id": 1, "key": "black", "title": "Helligkeit", "rows": layout_stairs(rows), "fid": fid_layout(False)}
+    paste_center(im, marker(PREFIX + "1", dark=0, light=30))
+    return im, {"id": 1, "key": "black", "title": "Helligkeit", "rows": layout_stairs(rows), "fid": fid_layout(False),
+                "img": img_bounds()}
 
 
 # ---------------------------------------------------------------- Bild 2: Kontrast
@@ -165,13 +190,15 @@ WHITE_TOP, WHITE_BOTTOM = [235, 240, 244, 247], [250, 252, 253, 254]
 
 
 def make_white():
-    rows = stair_rows(WHITE_TOP, WHITE_BOTTOM, pw=0.8, gw=0.55, h=0.9, y=1.5)
+    measure_frame()
+    rows = stair_rows(WHITE_TOP, WHITE_BOTTOM, pw=0.62, gw=0.42, h=0.9, y=1.5)
     im = Image.new("RGB", (W, H), (255, 255, 255))
     d = ImageDraw.Draw(im)
     draw_stairs(d, rows, lambda p: g(p["level"]))
     draw_fiducials(d, 0)
-    paste_center(im, marker("RGBT:2"))
-    return im, {"id": 2, "key": "white", "title": "Kontrast", "rows": layout_stairs(rows), "fid": fid_layout(True)}
+    paste_center(im, marker(PREFIX + "2"))
+    return im, {"id": 2, "key": "white", "title": "Kontrast", "rows": layout_stairs(rows), "fid": fid_layout(True),
+                "img": img_bounds()}
 
 
 # ---------------------------------------------------------------- Bild 3: Farbtemperatur
@@ -179,17 +206,18 @@ GREY_TOP, GREY_BOTTOM = [51, 102, 153, 204], [26, 77, 179, 230]
 
 
 def make_grey():
-    rows = stair_rows(GREY_TOP, GREY_BOTTOM, pw=1.0, gw=0.4, h=0.9, y=1.5)
+    measure_frame()
+    rows = stair_rows(GREY_TOP, GREY_BOTTOM, pw=0.7, gw=0.32, h=0.9, y=1.5)
     im = Image.new("RGB", (W, H), (128, 128, 128))
     d = ImageDraw.Draw(im)
     draw_stairs(d, rows, lambda p: g(p["level"]))
     draw_fiducials(d, 0)
-    paste_center(im, marker("RGBT:3"))
+    paste_center(im, marker(PREFIX + "3"))
     lay = layout_stairs(rows, ps=(0.6, 0.62), gs=(0.5, 0.62))
     for row in lay:   # Luecken = Grau 128
         for q in row["gaps"]:
             q["level"] = 128
-    return im, {"id": 3, "key": "grey", "title": "Farbtemperatur", "rows": lay, "fid": fid_layout(True)}
+    return im, {"id": 3, "key": "grey", "title": "Farbtemperatur", "rows": lay, "fid": fid_layout(True), "img": img_bounds()}
 
 
 # ---------------------------------------------------------------- Bild 4: Farbe
@@ -202,10 +230,11 @@ COLOR_ROWS = [("G", "C", "B", "M", "R", "Y", "G"), ("G", "Y", "R", "M", "B", "C"
 
 
 def make_color():
+    measure_frame()
     # mittelgrauer Hintergrund: die Kamera belichtet dann nicht so stark, dass die Farben uebersteuern
     im = Image.new("RGB", (W, H), (128, 128, 128))
     d = ImageDraw.Draw(im)
-    sw, sh, y0 = 0.85, 1.05, 1.55
+    sw, sh, y0 = 0.65, 1.05, 1.55
     rows = []
     for ri, names in enumerate(COLOR_ROWS):
         y = -y0 if ri == 0 else y0
@@ -218,8 +247,8 @@ def make_color():
             x += sw
         rows.append({"stripes": stripes})
     draw_fiducials(d, 0)
-    paste_center(im, marker("RGBT:4"))
-    return im, {"id": 4, "key": "color", "title": "Farbe", "rows": rows, "fid": fid_layout(True)}
+    paste_center(im, marker(PREFIX + "4"))
+    return im, {"id": 4, "key": "color", "title": "Farbe", "rows": rows, "fid": fid_layout(True), "img": img_bounds()}
 
 
 # ---------------------------------------------------------------- Bild 5: Schaerfe, Fokus, Geometrie
@@ -243,6 +272,7 @@ def line_group(d, x, y, w, h, width, color, vertical=True):
 
 
 def make_sharp():
+    centered_frame()
     im = Image.new("RGB", (W, H), (128, 128, 128))
     d = ImageDraw.Draw(im)
     # Rahmen ganz am Rand: muss komplett sichtbar sein (kein Zoom/Overscan, Trapez pruefen)
@@ -269,7 +299,7 @@ def make_sharp():
         d.text((W / 2, 90 + i * 42), "Schärfe 0123456789 ABCDEFG abcdefg", font=font(s), fill=(0, 0, 0), anchor="mm")
     d.text((W / 2, 975), "Schärfe & Fokus: Linien klar, ohne helle Säume  ·  Rahmen rundum sichtbar?",
            font=font(26), fill=(20, 20, 20), anchor="mm")
-    paste_center(im, marker("RGBT:5"))
+    paste_center(im, marker(PREFIX + "5"))
     return im, {"id": 5, "key": "sharp", "title": "Schärfe & Fokus"}
 
 
@@ -282,6 +312,7 @@ CHECKER = [(115, 82, 68), (194, 150, 130), (98, 122, 157), (87, 108, 67), (133, 
 
 
 def make_check():
+    centered_frame()
     im = Image.new("RGB", (W, H), (0, 0, 0))
     d = ImageDraw.Draw(im)
     for x in range(60, W - 60):                       # Grauverlauf 0..255
@@ -303,7 +334,7 @@ def make_check():
         for x in range(60, W - 60):
             v = round((x - 60) / (W - 121) * 255)
             d.line([(x, y), (x, y + 37)], fill=(v * r, v * gg, v * b))
-    paste_center(im, marker("RGBT:6"))
+    paste_center(im, marker(PREFIX + "6"))
     return im, {"id": 6, "key": "check", "title": "Kontrolle"}
 
 
@@ -317,7 +348,7 @@ def main():
         patterns.append(lay)
     with open(os.path.join(OUT, "titles.json"), "w", encoding="utf-8") as f:
         json.dump([p["title"] for p in patterns], f, ensure_ascii=False)
-    layout = {"version": 2, "width": W, "height": H, "unitPx": UNIT, "patterns": patterns}
+    layout = {"version": 3, "prefix": PREFIX, "width": W, "height": H, "unitPx": UNIT, "patterns": patterns}
     with open(os.path.join(DOCS, "layout.json"), "w", encoding="utf-8") as f:
         json.dump(layout, f, ensure_ascii=False, separators=(",", ":"))
     print("ok", len(patterns), "Testbilder, Einheit", UNIT, "px")

@@ -66,14 +66,15 @@ S = [
     ("farbe Farbton +6 Grad", 4, "tint=6", {"ok"}, 0),
     ("farbe +10 %, Streifen+Rauschen", 4, "sat=1.1 band=0.05 noise=2", {"down"}, 0),
     ("grau zu warm, Streifen+Rauschen", 3, "wb=1,0.97,0.9 band=0.05 noise=2", {"down"}, 0),
-    # Eingeblendetes Beamer-Menue verdeckt einen Teil: keine Empfehlung, sondern "verdeckt"
-    ("schwarz, Menue rechts", 1, "menu=right", {"covered"}, 0),
+    # Beamer-Menue rechts (rechtes Drittel): die Messfelder liegen links, die Messung laeuft normal weiter
+    ("schwarz richtig, Menue rechts offen", 1, "menu=right", {"ok"}, 0),
+    ("weiss richtig, Menue rechts offen", 2, "menu=right", {"ok"}, 0),
+    ("grau zu warm, Menue rechts offen", 3, "menu=right wb=1,0.97,0.9", {"down"}, 0),
+    ("farbe +10 %, Menue rechts offen", 4, "menu=right sat=1.10", {"down"}, 0),
+    # Menue unten verdeckt einen Teil: keine Empfehlung, sondern "verdeckt"
     ("schwarz, Menue unten", 1, "menu=bottom", {"covered"}, 0),
-    ("weiss, Menue rechts", 2, "menu=right", {"covered"}, 0),
     ("weiss, Menue unten", 2, "menu=bottom", {"covered"}, 0),
-    ("grau, Menue rechts", 3, "menu=right", {"covered"}, 0),
     ("grau, Menue unten", 3, "menu=bottom", {"covered"}, 0),
-    ("farbe, Menue rechts", 4, "menu=right", {"covered"}, 0),
     ("farbe, Menue unten", 4, "menu=bottom", {"covered"}, 0),
 ]
 
@@ -95,7 +96,8 @@ def run(name, pid, prm, allowed, awb, tmp):
     m = res.get("metric") or {}
     extra = " ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in m.items())
     todo = ",".join(f"{t['key']}{'+' if t['dir'] > 0 else '-'}{t['clicks']}{'?' if t['optional'] else ''}" for t in res.get("todo") or [])
-    return ok, f"{res.get('verdict')}: {res.get('head')} [{todo}] | {extra} vis={res.get('vis')} miss={res.get('misses')} moved={res.get('moved')} ref={res.get('refined')} occl={res.get('occl')} used={res.get('used')} {sim.stdout.strip()}"
+    room = f" Raum={res['room']}:1" if res.get("room") else ""
+    return ok, f"{res.get('verdict')}: {res.get('head')} [{todo}]{room} | {extra} vis={res.get('vis')} miss={res.get('misses')} moved={res.get('moved')} ref={res.get('refined')} occl={res.get('occl')} used={res.get('used')} {sim.stdout.strip()}"
 
 
 def main():

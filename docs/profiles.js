@@ -20,7 +20,7 @@ var PROFILES = {
   tv: {
     name: 'TV & Serien', icon: '📺', sub: 'tagsüber, Licht an',
     prep: [
-      'Bildmodus: <b>TV</b> (oder Benutzer). Ein eigener Modus, damit deine Film-Werte erhalten bleiben.',
+      'Bildmodus: <b>Standard</b>. Ein eigener Modus, damit deine Film-Werte erhalten bleiben. Ab Werk ist er sehr kühl, deshalb Farbtemperatur auf D65.',
       'Farbtemperatur: <b>D65</b>',
       'Gamma: <b>2.2</b> (für Räume mit etwas Licht)',
       'Helligkeitsstufe (Laser): <b>8–10</b>, Boost nach Bedarf',
@@ -28,13 +28,13 @@ var PROFILES = {
       'Rauschunterdrückung: <b>Niedrig</b> (hilft bei TV und schwachen Streams)',
       'Miss bei dem Licht, bei dem du schaust. Die Kamera sieht dann dasselbe wie du.'
     ],
-    fields: { mode: 'TV', temp: 'D65', gamma: '2.2', laser: '8–10', memc: 'Niedrig', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
+    fields: { mode: 'Standard', temp: 'D65', gamma: '2.2', laser: '8–10', memc: 'Niedrig', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
     stepNotes: { 1: 'Bei Licht im Raum empfiehlt die Seite oft eine höhere Helligkeit als im Film-Profil. Das ist richtig so, sonst gehen Schatten im Restlicht unter.' }
   },
   sport: {
     name: 'Sport', icon: '⚽', sub: 'flüssige Bewegung',
     prep: [
-      'Bildmodus: <b>Sport</b>, falls vorhanden, sonst TV oder Benutzer',
+      'Bildmodus: <b>Sport</b>',
       'Farbtemperatur: <b>D65</b>',
       'Gamma: <b>2.2</b>',
       'Helligkeitsstufe (Laser): <b>10</b>, Boost an (tagsüber)',
@@ -43,7 +43,7 @@ var PROFILES = {
       'Nach der Messung darf die Sättigung 1–2 Schritte höher, wenn dir der Rasen zu blass ist. Mehr nicht, sonst werden Gesichter rot.',
       'Miss bei dem Licht, bei dem du Sport schaust.'
     ],
-    fields: { mode: 'Sport (oder TV)', temp: 'D65', gamma: '2.2', laser: '10 + Boost', memc: 'Mittel', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
+    fields: { mode: 'Sport', temp: 'D65', gamma: '2.2', laser: '10 + Boost', memc: 'Mittel', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
     stepNotes: { 1: 'Bei Licht im Raum empfiehlt die Seite oft eine höhere Helligkeit als im Film-Profil. Das ist richtig so.',
                  4: 'Sport: Wenn ✓ erscheint, darfst du 1–2 Schritte höher gehen, bis der Rasen kräftig wirkt. Mehr nicht, sonst werden Gesichter rot.' }
   },
@@ -62,18 +62,21 @@ var PROFILES = {
   }
 };
 
-/* Menüpfade am Horizon 20 Pro (Google TV, Stand Firmware 2026). Alle Anweisungen der Messseite kommen von hier.
- * Heißt ein Punkt auf deinem Gerät anders, nur hier ändern. */
+/* Menüpfade am Horizon 20 Pro (Google TV, Stand Firmware 2026). Aufbau laut Bedienungsanleitung, Kapitel 4.3
+ * „Picture Settings“: Picture Mode, Brightness, Contrast, Saturation, Sharpness, Advanced Settings →
+ * 11-Point / 2-Point White Balance Correction, Color Temperature, Dynamic Black Level Enhancer, Gamma, Color Space, Color Tuner.
+ * Die deutschen Namen sind übersetzt. Heißt ein Punkt auf deinem Gerät anders, nur hier ändern. */
 var MENU_ROOT = ['Zahnrad-Taste', 'Bildeinstellungen'];
 var MENU_ADV = MENU_ROOT.concat(['Erweiterte Einstellungen']);
-var MENU_WB2 = MENU_ADV.concat(['Weißabgleich', '2-Punkt']);
-var MENU_CMS = MENU_ADV.concat(['Farbabstimmung']);
+var MENU_WB2 = MENU_ADV.concat(['2-Punkt-Weißabgleich']);
+var MENU_CMS = MENU_ADV.concat(['Color Tuner']);
 var MENU = {
   brightness: { path: MENU_ROOT, item: 'Helligkeit' },
   contrast:   { path: MENU_ROOT, item: 'Kontrast' },
   saturation: { path: MENU_ROOT, item: 'Sättigung' },
   sharpness:  { path: MENU_ROOT, item: 'Schärfe' },
-  colortemp:  { path: MENU_ROOT, item: 'Farbtemperatur' },
+  colortemp:  { path: MENU_ADV, item: 'Farbtemperatur' },
+  gamma:      { path: MENU_ADV, item: 'Gamma' },
   gainR:   { path: MENU_WB2, item: 'Rot-Gain' },
   gainG:   { path: MENU_WB2, item: 'Grün-Gain' },
   gainB:   { path: MENU_WB2, item: 'Blau-Gain' },
@@ -89,8 +92,8 @@ var COMMON_PREP = [
   'Dynamische Schwarzwertverbesserung (DBLE): für die Messung <b>Aus</b>.',
   'High-Power-Modus: <b>Aus</b> (laut Tests Grünstich und laut).',
   'Farbraum: <b>Auto</b>, damit normale Inhalte nicht übersättigt erscheinen.',
-  'Weißabgleich: <b>11-Punkt auf 0 lassen</b> (oder zurücksetzen). Die Seite arbeitet nur mit dem 2-Punkt-Weißabgleich, für 11 Punkte misst eine Handykamera nicht genau genug.',
-  'Farbabstimmung (Rot, Grün, Blau, Cyan, Magenta, Gelb, Hautton): alles auf Standard. Nur ändern, wenn die Seite es ausdrücklich sagt.',
+  '11-Punkt-Weißabgleich (Erweiterte Einstellungen): <b>alle Punkte auf 0</b> (oder zurücksetzen). Die Seite arbeitet nur mit dem 2-Punkt-Weißabgleich, für 11 Punkte misst eine Handykamera nicht genau genug.',
+  'Color Tuner (Erweiterte Einstellungen; Rot, Grün, Blau, Cyan, Magenta, Gelb, Hautton): alles auf Standard. Nur ändern, wenn die Seite es ausdrücklich sagt.',
   'Trapezkorrektur möglichst <b>aus</b>: Beamer gerade ausrichten und Lens-Shift/Zoom nutzen. Digitale Korrektur kostet Schärfe.',
   'Weiße Leinwand: Wandfarbanpassung aus. Farbige Wand: an lassen und damit messen.',
   'Beamer 10–15 Minuten warmlaufen lassen.',
@@ -103,13 +106,13 @@ var TIPS = [
   'Das ganze Testbild muss ins Kamerabild, aber möglichst groß.',
   'Handy ruhig halten oder anlehnen. Die Messung läuft automatisch, sobald ein Testbild erkannt ist.',
   'Die Seite sagt dir genau, wo du im Menü hin musst und wie oft du ◀ oder ▶ drückst. Danach kurz warten: Sie misst neu und sagt dir, ob noch etwas fehlt.',
-  'Das Beamer-Menü darf offen bleiben, solange es das Testbild nicht verdeckt. Verdeckt es zu viel: Zurück drücken, die Seite misst dann weiter.',
+  'Das Bildmenü des Beamers erscheint rechts. Die Testbilder lassen dort Platz: Du kannst es offen lassen, während die Seite misst. Nur ein Menü unten verdeckt die Messfelder, dann kurz Zurück drücken.',
   'Für die Farbtemperatur: Chrome auf einem Android-Handy. Safari auf dem iPhone kann den Weißabgleich der Kamera nicht festsetzen.'
 ];
 
 var STEP_INFO = {
   1: { title: 'Helligkeit', keys: ['brightness'],
-       how: 'Ziel: Stufe 1 unsichtbar, Stufe 2 oder 3 gerade so sichtbar.' },
+       how: 'Ziel: Stufe 1 unsichtbar, Stufe 2 oder 3 gerade so sichtbar. Sobald die Helligkeit passt, zeigt die Seite auch den Raumlicht-Check: wie viel Kontrast im Raum bei dem aktuellen Licht übrig bleibt.' },
   2: { title: 'Kontrast', keys: ['contrast'],
        how: 'So hoch wie möglich, ohne dass helle Stufen verschwinden. Danach Schritt 1 kurz gegenprüfen.' },
   3: { title: 'Farbtemperatur', keys: ['colortemp', 'gainR'],
@@ -132,6 +135,8 @@ var STEP_INFO = {
 };
 
 var NOTE_FIELDS = [
+  { key: 'device', label: 'Beamer', def: 'XGIMI Horizon 20 Pro' },
+  { key: 'firmware', label: 'Firmware (Einstellungen → System → Info)' },
   { key: 'mode', label: 'Bildmodus' },
   { key: 'brightness', label: 'Helligkeit', measured: 1 },
   { key: 'contrast', label: 'Kontrast', measured: 2 },

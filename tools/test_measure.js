@@ -16,8 +16,8 @@ for (let f = 0; f < Number(nStr); f++) {
   const data = new Uint8ClampedArray(fs.readFileSync(`${prefix}_${f}.raw`));
   const img = { data, width: 1280, height: 720 };
   const code = M.detect(img, jsQR);
-  if (code && code.data.startsWith('RGBT:')) {
-    id = Number(code.data.slice(5));
+  if (code && code.data.startsWith(layout.prefix)) {
+    id = Number(code.data.slice(layout.prefix.length));
     const h = M.locate(img, code, layout.patterns.find(p => p.id === id));
     if (h && h.refined) refined++;
     const stable = prevH && h.shift(prevH) < 0.06;   // wie in der App: nur ruhige Bilder verwenden
@@ -40,5 +40,5 @@ if (!readings.length) {
   const pat = layout.patterns.find(p => p.id === id);
   const a = M.evaluate(pat, M.average(readings), opts);
   console.log(JSON.stringify({ id, misses, moved, refined, occl, used: readings.length, verdict: a.verdict, head: a.head, summary: a.summary,
-    metric: a.metric, todo: a.todo, vis: a.viz && a.viz.vis ? a.viz.vis.map(v => (v ? 1 : 0)).join('') : undefined }));
+    metric: a.metric, todo: a.todo, room: a.room && a.room.contrast, vis: a.viz && a.viz.vis ? a.viz.vis.map(v => (v ? 1 : 0)).join('') : undefined }));
 }

@@ -5,7 +5,7 @@
 var $ = function (id) { return document.getElementById(id); };
 var M = window.RGBT;
 var KEY = 'rgbt.v2.';
-var LAYOUT_VERSION = 2;
+var LAYOUT_VERSION = 3;
 var ARROW = { ok: '✓ ', up: '▲ ', down: '▼ ', info: '', plain: '' };
 var COLOR = { ok: '#66bb6a', up: '#ffb74d', down: '#ffb74d', info: '#8ab4f8', plain: '#ffffff' };
 var GAUGE_LABELS = { 1: ['zu dunkel', 'ideal', 'zu hell'], 2: ['Luft nach oben', 'ideal', 'zu hoch'],
@@ -86,7 +86,11 @@ function buildIntro() {
 }
 
 function pickProfile(k, scroll) {
-  if (S.profile && S.profile !== k) { S.results = {}; S.done = {}; }   // anderer Bildmodus: neu messen
+  if (S.profile !== k) {             // anderer Bildmodus: neu messen. Laufende Sitzung (letzte 6 h) weiterführen
+    S.results = {}; S.done = {};
+    var old = load('results.' + k) || {}, fresh = Date.now() - 6 * 3600e3;
+    Object.keys(old).forEach(function (i) { if (old[i] && old[i].date > fresh) S.results[i] = old[i]; });
+  }
   S.profile = k;
   save('profile', k);
   each($('cards').children, function (b) { b.classList.toggle('sel', b.getAttribute('data-p') === k); });
@@ -218,9 +222,10 @@ function tick(now) {
   $('turn').hidden = !(vh > vw * 1.05);
 
   var code = M.detect(img, jsQR), H = null, pat = null, fresh = false;
-  if (code && code.data.indexOf('RGBT:') === 0) {
-    if (code.version === 1) { oldApp(); overlay(null); return; }          // erste Version der TV-App
-    pat = patById(parseInt(code.data.slice(5), 10));
+  var pre = S.layout.prefix || 'RGBT3:';
+  if (code && code.data.indexOf('RGBT') === 0 && code.data.indexOf(pre) !== 0) { oldApp(); overlay(null); return; }  // ältere TV-App
+  if (code && code.data.indexOf(pre) === 0) {
+    pat = patById(parseInt(code.data.slice(pre.length), 10));
     if (!pat) return;
     if (pat.id !== S.current) enterPattern(pat, now);
     H = M.locate(img, code, pat);
@@ -296,8 +301,11 @@ function result(pat, a, now) {
     var changed = !S.shown || S.shown.key !== key;
     S.shown = a;
     if (a.summary) {
-      S.results[pat.id] = { verdict: a.verdict, head: a.head, summary: a.summary, t: now };
-      if (changed && S.profile) save('results.' + S.profile, S.results);
+      var prev = S.results[pat.id];          // Vorher-Wert: erste Messung dieser Sitzung
+      S.results[pat.id] = { verdict: a.verdict, head: a.head, summary: a.summary, t: now, date: Date.now(),
+        before: prev ? prev.before : a.summary, beforeOk: prev ? prev.beforeOk : a.verdict === 'ok',
+        room: a.room ? a.room.contrast : prev && prev.room };
+      if ((changed || (a.room && !(prev && prev.room))) && S.profile) save('results.' + S.profile, S.results);
     }
     renderResult(pat, a);
   }
@@ -360,6 +368,7 @@ function renderStep() {
   setHead(info && info.eye ? 'info' : 'plain', info && info.eye ? info.head : 'Messe …');
   $('gaugeWrap').hidden = true;
   $('viz').innerHTML = '';
+  $('beforeAfter').hidden = true;
   $('todo').innerHTML = ''; $('todo').hidden = true;
   $('more').hidden = true;
   $('details').textContent = '';
@@ -381,11 +390,16 @@ function renderStep() {
 
 function renderResult(pat, a) {
   setHead(a.verdict, a.head);
+  var r = S.results[pat.id], ba = '';
+  if (r && r.before && r.before !== a.summary && a.summary) ba = 'Am Anfang: ' + r.before + '  →  jetzt: ' + a.summary;
+  $('beforeAfter').textContent = ba; $('beforeAfter').hidden = !ba;
+  var room = a.room ? '<div class="room ' + a.room.grade + '"><b>Raumlicht:</b> ' +
+    ({ ok: 'dunkel genug', mid: 'etwas Restlicht', low: 'zu hell' })[a.room.grade] + ' · ca. ' + a.room.contrast.toLocaleString('de-DE') + ' : 1</div>' : '';
   if (typeof a.gauge === 'number') {
     $('gaugeWrap').hidden = false;
     $('needle').style.left = (50 + 50 * clamp(a.gauge, -1, 1)) + '%';
   } else $('gaugeWrap').hidden = true;
-  $('viz').innerHTML = vizHtml(a.viz);
+  $('viz').innerHTML = vizHtml(a.viz) + room;
   var th = todoHtml(a.todo);
   if ($('todo').innerHTML !== th) $('todo').innerHTML = th;
   $('todo').hidden = !th;
@@ -432,7 +446,7 @@ function oldApp() {
   setHead('info', 'Bitte die TV-App aktualisieren');
   setStatus('');
   $('gaugeWrap').hidden = true; $('viz').innerHTML = ''; $('more').hidden = true;
-  $('menuHint').innerHTML = 'Auf dem Beamer läuft noch die erste Version der RGB-Tuning-App. Diese Seite braucht die neue Version mit 6 Testbildern.\n\n' +
+  $('menuHint').innerHTML = 'Auf dem Beamer läuft eine ältere Version der RGB-Tuning-App. Die neuen Testbilder lassen rechts Platz für das Bildmenü, die Seite braucht diese Version.\n\n' +
     'Im Downloader denselben Link oder Code noch einmal öffnen und installieren. Bricht die Installation ab: die alte App zuerst deinstallieren (Einstellungen → Apps → RGB-Tuning).';
   $('menuHint').hidden = false;
 }
@@ -452,8 +466,9 @@ function overlay(H, pat, pw, ph, steady) {
     octx.beginPath(); octx.moveTo(a[0], a[1]); octx.lineTo(b[0], b[1]); octx.lineTo(c[0], c[1]); octx.lineTo(d[0], d[1]); octx.closePath();
     octx.strokeStyle = color; octx.lineWidth = lw * dpr; octx.stroke();
   }
-  var L = S.layout;
-  quad([0, 0, L.width / L.unitPx, L.height / L.unitPx], steady ? 'rgba(255,193,7,.9)' : 'rgba(255,255,255,.45)', 2);
+  var L = S.layout, b = pat && pat.img;
+  quad(b ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]] : [0, 0, L.width / L.unitPx, L.height / L.unitPx],
+       steady ? 'rgba(255,193,7,.9)' : 'rgba(255,255,255,.45)', 2);
   if (!pat || !pat.rows) return;
   pat.rows.forEach(function (row) {
     (row.patches || []).forEach(function (p) { quad(p.rect, 'rgba(0,230,118,.9)', 1.5); });
@@ -492,18 +507,44 @@ function openNotes(k) {
   var rh = '';
   [1, 2, 3, 4].forEach(function (i) {
     var r = res[i];
-    rh += '<div><span class="k">' + esc(STEP_INFO[i].title) + '</span><span>' + (r ? (r.verdict === 'ok' ? '✓ ' : '') + esc(r.summary || r.head) : '–') + '</span></div>';
+    rh += '<div><span class="k">' + esc(STEP_INFO[i].title) + '</span><span>' + (r ? esc(beforeAfter(r)) : '–') + '</span></div>';
   });
-  $('notesResults').innerHTML = '<div class="res"><div><b>Messung</b></div>' + rh + '</div>';
+  if (res[1] && res[1].room) rh += '<div><span class="k">Raumlicht</span><span>ca. ' + res[1].room.toLocaleString('de-DE') + ' : 1</span></div>';
+  $('notesResults').innerHTML = '<div class="res"><div><b>Messung</b><span class="k">vorher → jetzt</span></div>' + rh + '</div>';
   var vals = (saved && saved.values) || {};
   $('notesForm').innerHTML = NOTE_FIELDS.map(function (f) {
-    var v = vals[f.key] != null ? vals[f.key] : (P.fields[f.key] || ''), r = f.measured && res[f.measured];
+    var v = vals[f.key] != null ? vals[f.key] : (P.fields[f.key] || f.def || ''), r = f.measured && res[f.measured];
     return '<div class="field"><label for="nf_' + f.key + '">' + esc(f.label) + '</label><input id="nf_' + f.key + '" value="' + esc(v) +
       '" placeholder="' + (f.measured ? 'Wert aus dem Bildmenü' : '') + '" autocomplete="off">' +
       (r ? '<div class="hint">Messung: ' + esc(r.summary || r.head) + '</div>' : '') + '</div>';
   }).join('');
   $('savedInfo').textContent = saved && saved.date ? 'Zuletzt gespeichert: ' + new Date(saved.date).toLocaleString('de-DE') : 'Noch nicht gespeichert.';
   show('notes');
+}
+function beforeAfter(r) {
+  var now = (r.verdict === 'ok' ? '✓ ' : '') + (r.summary || r.head);
+  return r.before && r.before !== r.summary ? r.before + ' → ' + now : now;
+}
+// Text zum Teilen/Sichern: Gerät, Profil, Menüwerte, Messung vorher → jetzt
+function notesText(k, rec) {
+  var P = PROFILES[k], v = rec.values || {}, res = rec.results || {};
+  var lines = ['RGB-Tuning · ' + P.icon + ' ' + P.name + (rec.date ? ' · ' + new Date(rec.date).toLocaleDateString('de-DE') : '')];
+  NOTE_FIELDS.forEach(function (f) { if (v[f.key]) lines.push(f.label + ': ' + v[f.key]); });
+  var r = [1, 2, 3, 4].filter(function (i) { return res[i]; });
+  if (r.length) {
+    lines.push('', 'Messung (vorher → jetzt):');
+    r.forEach(function (i) { lines.push(STEP_INFO[i].title + ': ' + beforeAfter(res[i])); });
+    if (res[1] && res[1].room) lines.push('Raumlicht: Kontrast ca. ' + res[1].room.toLocaleString('de-DE') + ' : 1');
+  }
+  return lines.join('\n');
+}
+function shareText(title, text) {
+  if (navigator.share) {
+    navigator.share({ title: title, text: text }).catch(function () {});
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { $('savedInfo').textContent = 'In die Zwischenablage kopiert.'; },
+      function () { $('savedInfo').textContent = 'Kopieren nicht möglich.'; });
+  }
 }
 function collectNotes() {
   var vals = {};
@@ -517,25 +558,23 @@ function saveNotes() {
   $('savedInfo').textContent = 'Gespeichert: ' + new Date(rec.date).toLocaleString('de-DE');
 }
 function shareNotes() {
-  var rec = collectNotes(), P = PROFILES[S.notesProfile];
-  var lines = ['RGB-Tuning · ' + P.name + ' · ' + new Date().toLocaleDateString('de-DE'), ''];
-  NOTE_FIELDS.forEach(function (f) { if (rec.values[f.key]) lines.push(f.label + ': ' + rec.values[f.key]); });
-  var r = [1, 2, 3, 4].filter(function (i) { return rec.results[i]; });
-  if (r.length) {
-    lines.push('', 'Messung:');
-    r.forEach(function (i) { lines.push(STEP_INFO[i].title + ': ' + (rec.results[i].summary || rec.results[i].head)); });
-  }
-  var text = lines.join('\n');
-  if (navigator.share) {
-    navigator.share({ title: 'RGB-Tuning ' + P.name, text: text }).catch(function () {});
-  } else if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function () { $('savedInfo').textContent = 'In die Zwischenablage kopiert.'; },
-      function () { $('savedInfo').textContent = 'Kopieren nicht möglich.'; });
-  }
+  var k = S.notesProfile;
+  shareText('RGB-Tuning ' + PROFILES[k].name, notesText(k, collectNotes()));
+}
+// Alle gespeicherten Profile als ein Text: zum Sichern (z. B. nach einem Firmware-Update alles wieder einstellen)
+// oder um gute Einstellungen mit anderen Nutzern zu teilen
+function shareAll() {
+  var parts = [];
+  Object.keys(PROFILES).forEach(function (k) {
+    var rec = k === S.notesProfile ? collectNotes() : load('notes.' + k);
+    if (rec) parts.push(notesText(k, rec));
+  });
+  if (!parts.length) { $('savedInfo').textContent = 'Noch keine Profile gespeichert.'; return; }
+  shareText('RGB-Tuning: alle Profile', parts.join('\n\n———\n\n'));
 }
 
 /* ------------------------------------------------------------ Start */
-fetch('layout.json?v=3', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
+fetch('layout.json?v=4', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
   if (j.version !== LAYOUT_VERSION) throw new Error('Version');
   S.layout = j;
 }).catch(function () {
@@ -552,6 +591,7 @@ $('sheetClose').onclick = function () { $('sheet').hidden = true; };
 $('changeProfile').onclick = function () { $('sheet').hidden = true; show('intro'); };
 $('saveNotes').onclick = saveNotes;
 $('shareNotes').onclick = shareNotes;
+$('shareAll').onclick = shareAll;
 $('notesBack').onclick = function () {
   var back = S.prevScreen === 'notes' ? 'intro' : S.prevScreen;
   show(back === 'measure' && !S.stream ? 'intro' : back);
