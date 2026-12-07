@@ -9,7 +9,10 @@ Abgestimmt auf den **XGIMI Horizon 20 Pro** (RGB-Laser, Google TV), läuft aber 
 2. App starten. Auf dem Startbild ist ein QR-Code.
 3. QR-Code mit der normalen Kamera vom **iPhone oder Android-Handy** scannen. Es öffnet sich die Messseite <https://postmen1971.github.io/RGB-Tuning/> (keine Installation nötig).
 4. Profil wählen (Film, TV & Serien, Sport, Gaming), die Vorbereitung im Bildmenü erledigen, „Kamera starten“.
-5. Mit **▶** auf der Fernbedienung durch die 6 Testbilder schalten. Das Handy erkennt jedes Bild am kleinen QR-Code in der Mitte und sagt live, ob du den Wert erhöhen oder senken sollst.
+5. Mit **▶** auf der Fernbedienung durch die 6 Testbilder schalten. Das Handy erkennt jedes Bild am kleinen QR-Code in der Mitte und sagt dir genau, was zu tun ist, zum Beispiel:
+   > Zahnrad-Taste › Bildeinstellungen › Erweiterte Einstellungen › Weißabgleich › 2-Punkt › **Rot-Gain** – **◀ 3× drücken**
+
+   Danach misst die Seite neu und sagt die restlichen Klicks an, bis ✓ erscheint.
 6. Am Ende „Werte notieren“: Die Seite speichert deine Einstellungen je Profil auf dem Handy.
 
 | Schritt | Testbild | Einstellung | Messung |
@@ -32,7 +35,21 @@ Abgestimmt auf den **XGIMI Horizon 20 Pro** (RGB-Laser, Google TV), läuft aber 
 | MEMC | Aus | Niedrig | Mittel | Aus |
 | Rauschunterdrückung | Aus | Niedrig | Niedrig | Aus |
 
-Für alle: Dynamischer Kontrast und KI-Optimierung aus, DBLE beim Messen aus, High-Power-Modus aus, Farbraum Auto/Nativ, Trapezkorrektur vermeiden (Lens-Shift/Zoom nutzen), 10–15 Minuten warmlaufen lassen. Der Film-Modus mit D65 ist laut Tests ab Werk der genaueste Modus des Geräts. HDR hat eigene Einstellungen, die Testbilder gelten für SDR.
+Für alle: Dynamischer Kontrast und KI-Optimierung aus, DBLE beim Messen aus, High-Power-Modus aus, Farbraum Auto, 11-Punkt-Weißabgleich auf 0 (die Seite nutzt nur den 2-Punkt-Weißabgleich), Farbabstimmung auf Standard, Trapezkorrektur vermeiden (Lens-Shift/Zoom nutzen), 10–15 Minuten warmlaufen lassen. Der Film-Modus mit D65 ist laut Tests ab Werk der genaueste Modus des Geräts. HDR hat eigene Einstellungen, die Testbilder gelten für SDR.
+
+## Anweisungen: Menüpunkt und Klicks
+
+Jedes Messergebnis kommt mit einer festen Anweisung: Menüweg, Richtung (◀ senken, ▶ erhöhen) und Anzahl der Klicks. Mehrere Schritte sind nummeriert, optionale Feinarbeit ist getrennt markiert.
+
+| Testbild | Mögliche Anweisungen |
+|---|---|
+| Helligkeit | Helligkeit |
+| Kontrast | Kontrast, bei einer clippenden Grundfarbe deren Gain |
+| Farbtemperatur | 2-Punkt-Weißabgleich: Rot-, Grün-, Blau-Gain (nur absenken), Rot-/Blau-Offset |
+| Farbe | Sättigung; optional Farbabstimmung › Rot/Blau › Sättigung und › Hautton › Farbton |
+
+- Die Klickzahl ist eine Schätzung (Gain ca. 1 % je Klick, Sättigung ca. 2 % je Klick, höchstens 8 Klicks auf einmal). Weil die Seite nach jeder Änderung neu misst, nähert sie sich dem Ziel in ein bis zwei Runden.
+- Alle Menünamen stehen an einer Stelle: `MENU` in `docs/profiles.js` (Stand Horizon 20 Pro, Firmware 2026). Heißt ein Punkt auf dem Gerät anders, nur dort ändern.
 
 ## Wie gemessen wird
 

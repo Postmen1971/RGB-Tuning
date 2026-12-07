@@ -40,5 +40,5 @@ if (!readings.length) {
   const pat = layout.patterns.find(p => p.id === id);
   const a = M.evaluate(pat, M.average(readings), opts);
   console.log(JSON.stringify({ id, misses, moved, refined, occl, used: readings.length, verdict: a.verdict, head: a.head, summary: a.summary,
-    metric: a.metric, vis: a.viz && a.viz.vis ? a.viz.vis.map(v => (v ? 1 : 0)).join('') : undefined }));
+    metric: a.metric, todo: a.todo, vis: a.viz && a.viz.vis ? a.viz.vis.map(v => (v ? 1 : 0)).join('') : undefined }));
 }

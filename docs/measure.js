@@ -14,6 +14,16 @@
 
   var GAMMA = 2.3;          // angenommene Display-Gamma fuer Kleinsignal-Umrechnungen
   var TMIN = 0.8;           // kleinster Helligkeitsunterschied (Kamera-Codewerte), der als sichtbar gilt
+  // Wirkung eines Klicks im Beamer-Menue (Regler 0..100, Mitte 50). Grobe Annahmen: die Seite misst nach
+  // jeder Aenderung neu und sagt die restlichen Klicks an, deshalb ist eine Schaetzung hier ausreichend.
+  var GAIN_PER_CLICK = 0.01;   // Weissabgleich-Gain: 1 Klick ~ 1 % Kanalhelligkeit
+  var SAT_PER_CLICK = 0.02;    // Saettigung: 1 Klick ~ 2 %
+  var MAX_CLICKS = 8;          // nie mehr auf einmal ansagen, danach wird nachgemessen
+
+  // Anweisung fuer die Anzeige: welcher Regler (Schluessel fuer MENU in profiles.js), Richtung, Klicks
+  function todo(key, dir, clicks, optional) {
+    return { key: key, dir: dir, clicks: clamp(Math.round(clicks), 1, MAX_CLICKS), optional: !!optional };
+  }
 
   function lin(v) {         // sRGB-Codewert (0..255, auch gebrochen) -> linear 0..1
     var c = Math.max(0, v) / 255;
@@ -262,6 +272,12 @@
     function out(verdict, head, text, gauge, sum) {
       res.verdict = verdict; res.head = head; res.details = text + '\n\n' + info; res.gauge = gauge; res.summary = sum; return res;
     }
+    var T = function (dir, n) { res.todo = [todo('brightness', dir, n)]; };
+    if (first < 0) T(1, 5);
+    else if (first === 0) T(-1, 2);
+    else if (first === 3) T(1, 1);
+    else if (first === 4) T(1, 3);
+    else if (first > 4) T(1, 5);
     if (first < 0) return out('up', 'Helligkeit deutlich erhöhen', 'Keine dunkle Stufe hebt sich vom Schwarz ab. Falls sich beim Erhöhen nichts tut: Raum abdunkeln oder näher heran.', -1, 'zu dunkel');
     if (first === 0) return out('down', 'Helligkeit etwas senken', 'Selbst Stufe 1 (' + pct(s.levels[0]) + ') hebt sich ab: Schwarz ist angehoben und wirkt grau.', 0.6, 'Schwarz angehoben');
     if (first === 1) return out('ok', 'Helligkeit passt', 'Stufe 2 ist gerade sichtbar, Stufe 1 nicht. Schwarz bleibt schwarz, dunkle Details sind da.', 0.1, 'passt (ab Stufe 2)');
@@ -285,11 +301,16 @@
     // Kanalweise: schneidet eine Grundfarbe frueher ab? (Stufe 4 = 247)
     var dc = s.dc[3], mx = Math.max(dc[0], dc[1], dc[2]), names = ['Rot', 'Grün', 'Blau'], clipped = [];
     if (mx > 2 * s.T) for (var c = 0; c < 3; c++) if (dc[c] < 0.35 * mx) clipped.push(names[c]);
-    var clipText = clipped.length ? '\nAchtung: ' + clipped.join(' und ') + ' schneidet früher ab. Dann den Kontrast etwas senken oder im Weißabgleich den ' + clipped[0] + '-Gain etwas reduzieren.' : '';
+    var clipKey = { Rot: 'gainR', 'Grün': 'gainG', Blau: 'gainB' };
+    if (last < 2) res.todo = [todo('contrast', -1, 5)];
+    else if (last < 4) res.todo = [todo('contrast', -1, 3)];
+    else if (last < 5) res.todo = [todo('contrast', -1, 1)];
+    else if (clipped.length) res.todo = [todo(clipKey[clipped[0]], -1, 2)];
+    var clipText = clipped.length ? '\nAchtung: ' + clipped.join(' und ') + ' schneidet früher ab. Dann im 2-Punkt-Weißabgleich den ' + clipped[0] + '-Gain etwas senken.' : '';
     if (last < 2) return out('down', 'Kontrast deutlich senken', 'Helle Details brennen aus (schon Stufe ' + (last + 2) + ' verschwindet).' + clipText, 0.9, 'Weiß clippt stark');
     if (last < 4) return out('down', 'Kontrast senken', 'Die hellen Stufen ab Stufe ' + (last + 2) + ' verschwinden im Weiß.' + clipText, 0.55, 'Weiß clippt');
     if (last < 5) return out('down', 'Kontrast leicht senken', 'Stufe 6 (' + pct(s.levels[5]) + ') verschwindet noch.' + clipText, 0.25, 'leicht zu hoch');
-    if (clipped.length) return out('down', 'Kontrast leicht senken', 'Die Graustufen passen, aber eine Farbe clippt.' + clipText, 0.2, 'Farbkanal clippt');
+    if (clipped.length) return out('down', clipped[0] + '-Gain leicht senken', 'Die Graustufen passen, aber eine Farbe clippt.' + clipText, 0.2, 'Farbkanal clippt');
     var maxTip = 'Für das hellste Bild: Kontrast schrittweise erhöhen, bis ▼ erscheint, dann einen Schritt zurück.';
     if (last >= 7) return out('ok', 'Kontrast passt', 'Es ist noch Luft nach oben. ' + maxTip, -0.2, 'passt (Luft nach oben)');
     return out('ok', 'Kontrast passt', 'Helle Details bleiben erhalten. ' + maxTip, 0, 'passt');
@@ -319,6 +340,11 @@
         (trR > 1 + trackTol ? 'Rot-Offset senken. ' : trR < 1 - trackTol ? 'Rot-Offset erhöhen. ' : '') +
         (trB > 1 + trackTol ? 'Blau-Offset senken.' : trB < 1 - trackTol ? 'Blau-Offset erhöhen.' : '');
     }
+    var offTodo = [];
+    function offStep(tr, key) {
+      if (Math.abs(tr - 1) > trackTol) offTodo.push(todo(key, tr > 1 ? -1 : 1, Math.abs(tr - 1) / 0.04));
+    }
+    offStep(trR, 'offsetR'); offStep(trB, 'offsetB');
     var trackInfo = 'Gleichmäßigkeit dunkel/hell: Rot ' + fmt(trR, 2) + ', Blau ' + fmt(trB, 2) + ' (ideal 1,00)';
     var res = { viz: { type: 'wb', r: rh, b: bh, locked: !!opts.wbLocked }, metric: { r: rh, b: bh, trR: trR, trB: trB }, gaugeLabels: ['kühl', 'D65', 'warm'] };
 
@@ -330,19 +356,29 @@
         'Den Weißpunkt selbst kann dieser Browser nicht messen, weil sich der Weißabgleich der Kamera nicht sperren lässt (z. B. Safari auf dem iPhone). ' +
         'Stell die Farbtemperatur auf „D65“, das ist bei deinem Beamer ab Werk nah an der Norm. Für die Feinabstimmung des Weißpunkts: Chrome auf einem Android-Handy.\n\n' + trackInfo;
       res.gauge = null; res.summary = track ? 'D65, Graustufen ungleichmäßig' : 'D65, Graustufen gleichmäßig';
+      if (offTodo.length) res.todo = offTodo;
       return res;
     }
     var dr = rh - 1, db = bh - 1, tol = 0.04;
     var gR = Math.pow(rh, -1 / GAMMA), gB = Math.pow(bh, -1 / GAMMA), m = Math.max(gR, 1, gB);
     function p(x) { var v = Math.round((x / m - 1) * 100); return v === 0 ? '±0 %' : '−' + Math.abs(v) + ' %'; }
     var gains = 'Gain-Korrektur (2-Punkt-Weißabgleich, nur absenken): Rot ' + p(gR) + ', Grün ' + p(1) + ', Blau ' + p(gB) + '.\nIn kleinen Schritten ändern und die Anzeige beobachten.';
+    var gainTodo = [];
+    [['gainR', gR], ['gainG', 1], ['gainB', gB]].forEach(function (g) {
+      var cut = 1 - g[1] / m;                       // nur absenken: die staerkste Farbe bleibt stehen
+      if (cut >= GAIN_PER_CLICK * 0.75) gainTodo.push(todo(g[0], -1, cut / GAIN_PER_CLICK));
+    });
     var info = 'Rot/Grün ' + fmt(rh, 2) + ' · Blau/Grün ' + fmt(bh, 2) + ' (ideal 1,00)\n' + trackInfo;
     var warmth = clamp((dr - db) * 4, -1, 1);
     res.gauge = warmth;
     function out(verdict, head, text, sum) {
       res.verdict = verdict; res.head = head; res.details = text + (track ? '\n\n' + track : '') + '\n\n' + info; res.summary = sum; return res;
     }
-    if (Math.abs(dr) < tol && Math.abs(db) < tol) return out(track ? 'info' : 'ok', 'Weißpunkt passt (D65)', 'Weiß ist neutral.', 'D65 passt');
+    if (Math.abs(dr) < tol && Math.abs(db) < tol) {
+      if (offTodo.length) res.todo = offTodo;
+      return out(track ? 'info' : 'ok', 'Weißpunkt passt (D65)', 'Weiß ist neutral.', 'D65 passt');
+    }
+    res.todo = gainTodo.concat(offTodo);
     var head, sum;
     if (db - dr > 0.05) { head = 'Zu kühl (bläulich)'; sum = 'zu kühl'; }
     else if (dr - db > 0.05) { head = 'Zu warm (rötlich)'; sum = 'zu warm'; }
@@ -392,15 +428,25 @@
     var tintText = '';
     if (Math.abs(deg) > 3) {
       tintText = '\n\nFarbton weicht ab: Hauttöne wirken eher ' + (deg > 0 ? 'grünlich/gelblich' : 'rötlich/magenta') +
-        '. Falls dein Beamer „Farbton“ (Hue/Tint) hat, Richtung ' + (deg > 0 ? 'Rot' : 'Grün') + ' verstellen.';
+        '. Optional in der Farbabstimmung beim Hautton den Farbton anpassen (siehe Anweisung oben).';
     }
-    var gamutText = Math.abs(dkB - dkR) > 0.1 ? '\n\nRot und Blau weichen unterschiedlich stark ab. Prüfe, ob „Farbraum“ auf Auto/Nativ steht und kein „Lebendig“-Modus aktiv ist.' : '';
+    var gamutText = Math.abs(dkB - dkR) > 0.1 ? '\n\nRot und Blau weichen unterschiedlich stark ab. Prüfe zuerst, ob „Farbraum“ auf Auto steht und kein „Lebendig“-Modus aktiv ist.' : '';
     var clipText = '';
     res.gauge = clamp(dk * 5, -1, 1);
+    var tintTodo = Math.abs(deg) > 3 ? [todo('hueFlesh', deg > 0 ? 1 : -1, Math.abs(deg) / 3, true)] : [];
     function out(verdict, head, text, sum) {
       res.verdict = verdict; res.head = head; res.details = text + tintText + gamutText + clipText + '\n\n' + info; res.summary = sum; return res;
     }
-    if (Math.abs(dk) < 0.04) return out('ok', 'Sättigung passt', 'Die Farben sind so kräftig wie vorgesehen.', 'passt (' + (pctS > 0 ? '+' : '') + pctS + ' %)');
+    if (Math.abs(dk) < 0.04) {
+      // Gesamtsaettigung passt. Weichen Rot und Blau unterschiedlich ab: Feinarbeit in der Farbabstimmung (optional)
+      var fine = [];
+      [['satRed', dkR], ['satBlue', dkB]].forEach(function (c) {
+        if (Math.abs(c[1]) >= 0.06) fine.push(todo(c[0], c[1] > 0 ? -1 : 1, Math.abs(c[1]) / SAT_PER_CLICK, true));
+      });
+      res.todo = fine.concat(tintTodo);
+      return out('ok', 'Sättigung passt', 'Die Farben sind so kräftig wie vorgesehen.', 'passt (' + (pctS > 0 ? '+' : '') + pctS + ' %)');
+    }
+    res.todo = [todo('saturation', dk > 0 ? -1 : 1, Math.abs(dk) / SAT_PER_CLICK)].concat(tintTodo);
     var strong = Math.abs(dk) >= 0.12;
     if (dk > 0) return out('down', strong ? 'Sättigung deutlich senken' : 'Sättigung etwas senken', 'Farben sind um ca. ' + pctS + ' % übersättigt.', 'zu kräftig (+' + pctS + ' %)');
     return out('up', strong ? 'Sättigung deutlich erhöhen' : 'Sättigung etwas erhöhen', 'Farben sind um ca. ' + Math.abs(pctS) + ' % zu blass.', 'zu blass (' + pctS + ' %)');

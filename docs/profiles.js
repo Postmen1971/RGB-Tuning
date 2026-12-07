@@ -62,11 +62,35 @@ var PROFILES = {
   }
 };
 
+/* Menüpfade am Horizon 20 Pro (Google TV, Stand Firmware 2026). Alle Anweisungen der Messseite kommen von hier.
+ * Heißt ein Punkt auf deinem Gerät anders, nur hier ändern. */
+var MENU_ROOT = ['Zahnrad-Taste', 'Bildeinstellungen'];
+var MENU_ADV = MENU_ROOT.concat(['Erweiterte Einstellungen']);
+var MENU_WB2 = MENU_ADV.concat(['Weißabgleich', '2-Punkt']);
+var MENU_CMS = MENU_ADV.concat(['Farbabstimmung']);
+var MENU = {
+  brightness: { path: MENU_ROOT, item: 'Helligkeit' },
+  contrast:   { path: MENU_ROOT, item: 'Kontrast' },
+  saturation: { path: MENU_ROOT, item: 'Sättigung' },
+  sharpness:  { path: MENU_ROOT, item: 'Schärfe' },
+  colortemp:  { path: MENU_ROOT, item: 'Farbtemperatur' },
+  gainR:   { path: MENU_WB2, item: 'Rot-Gain' },
+  gainG:   { path: MENU_WB2, item: 'Grün-Gain' },
+  gainB:   { path: MENU_WB2, item: 'Blau-Gain' },
+  offsetR: { path: MENU_WB2, item: 'Rot-Offset' },
+  offsetB: { path: MENU_WB2, item: 'Blau-Offset' },
+  satRed:  { path: MENU_CMS.concat(['Rot']), item: 'Sättigung' },
+  satBlue: { path: MENU_CMS.concat(['Blau']), item: 'Sättigung' },
+  hueFlesh: { path: MENU_CMS.concat(['Hautton']), item: 'Farbton', up: 'Richtung Rot', down: 'Richtung Gelb/Grün' }
+};
+
 var COMMON_PREP = [
   'Dynamischer Kontrast und KI-Bildoptimierung: <b>Aus</b>. Beide verändern das Bild je nach Szene und verfälschen die Messung.',
   'Dynamische Schwarzwertverbesserung (DBLE): für die Messung <b>Aus</b>.',
   'High-Power-Modus: <b>Aus</b> (laut Tests Grünstich und laut).',
-  'Farbraum: <b>Auto/Nativ</b>, damit normale Inhalte nicht übersättigt erscheinen.',
+  'Farbraum: <b>Auto</b>, damit normale Inhalte nicht übersättigt erscheinen.',
+  'Weißabgleich: <b>11-Punkt auf 0 lassen</b> (oder zurücksetzen). Die Seite arbeitet nur mit dem 2-Punkt-Weißabgleich, für 11 Punkte misst eine Handykamera nicht genau genug.',
+  'Farbabstimmung (Rot, Grün, Blau, Cyan, Magenta, Gelb, Hautton): alles auf Standard. Nur ändern, wenn die Seite es ausdrücklich sagt.',
   'Trapezkorrektur möglichst <b>aus</b>: Beamer gerade ausrichten und Lens-Shift/Zoom nutzen. Digitale Korrektur kostet Schärfe.',
   'Weiße Leinwand: Wandfarbanpassung aus. Farbige Wand: an lassen und damit messen.',
   'Beamer 10–15 Minuten warmlaufen lassen.',
@@ -78,20 +102,21 @@ var TIPS = [
   'Handy <b>quer</b> halten, aus 2–3 m Abstand, am besten von deinem Sitzplatz aus.',
   'Das ganze Testbild muss ins Kamerabild, aber möglichst groß.',
   'Handy ruhig halten oder anlehnen. Die Messung läuft automatisch, sobald ein Testbild erkannt ist.',
-  'Nach jeder Änderung am Beamer kurz warten, die Anzeige folgt nach etwa einer Sekunde.',
+  'Die Seite sagt dir genau, wo du im Menü hin musst und wie oft du ◀ oder ▶ drückst. Danach kurz warten: Sie misst neu und sagt dir, ob noch etwas fehlt.',
+  'Das Beamer-Menü darf offen bleiben, solange es das Testbild nicht verdeckt. Verdeckt es zu viel: Zurück drücken, die Seite misst dann weiter.',
   'Für die Farbtemperatur: Chrome auf einem Android-Handy. Safari auf dem iPhone kann den Weißabgleich der Kamera nicht festsetzen.'
 ];
 
 var STEP_INFO = {
-  1: { title: 'Helligkeit', menu: 'Bildeinstellungen → Helligkeit',
-       how: 'In 1er-Schritten ändern und kurz warten. Ziel: Stufe 1 unsichtbar, Stufe 2 oder 3 gerade so sichtbar.' },
-  2: { title: 'Kontrast', menu: 'Bildeinstellungen → Kontrast',
+  1: { title: 'Helligkeit', keys: ['brightness'],
+       how: 'Ziel: Stufe 1 unsichtbar, Stufe 2 oder 3 gerade so sichtbar.' },
+  2: { title: 'Kontrast', keys: ['contrast'],
        how: 'So hoch wie möglich, ohne dass helle Stufen verschwinden. Danach Schritt 1 kurz gegenprüfen.' },
-  3: { title: 'Farbtemperatur', menu: 'Farbtemperatur → D65, Feinabstimmung: Weißabgleich (2-Punkt) → Gain Rot/Grün/Blau',
-       how: 'Erst D65 wählen. Gains nur in kleinen Schritten ändern, möglichst nur absenken. Bei RGB-Laser kann die Handykamera Weiß leicht anders sehen als dein Auge: höchstens wenige Schritte verstellen, und wenn Weiß für dich neutral wirkt, ist es gut.' },
-  4: { title: 'Farbe', menu: 'Bildeinstellungen → Farbsättigung',
-       how: 'In 1er-Schritten ändern, bis ✓ erscheint.' },
-  5: { title: 'Schärfe & Fokus', menu: 'Bildeinstellungen → Schärfe · Fokus im Projektor-Menü', eye: true,
+  3: { title: 'Farbtemperatur', keys: ['colortemp', 'gainR'],
+       how: 'Zuerst Farbtemperatur auf D65 stellen. Den 11-Punkt-Weißabgleich nicht anfassen (alle Punkte 0). Die Seite sagt dir dann, welchen Gain du im 2-Punkt-Weißabgleich wie oft senkst. Bei RGB-Laser sieht die Handykamera Weiß etwas anders als dein Auge: Wirkt Weiß für dich neutral, ist es gut.' },
+  4: { title: 'Farbe', keys: ['saturation'],
+       how: 'Die Seite sagt dir, wie oft du die Sättigung änderst, bis ✓ erscheint.' },
+  5: { title: 'Schärfe & Fokus', menu: 'Zahnrad-Taste → Bildeinstellungen → Schärfe · Fokus: Zahnrad-Taste → Projektor', eye: true,
        head: 'Augencheck: Schärfe & Fokus',
        text: '• Fokus: Autofokus auslösen oder nachstellen, bis die Sterne in allen vier Ecken gleich scharf sind.\n' +
              '• Schärfe: Die feinen Linien sollen klar sein, aber neben den einzelnen Linien unten dürfen keine hellen oder dunklen Säume entstehen. Meist ist das der Standardwert oder etwas darunter.\n' +

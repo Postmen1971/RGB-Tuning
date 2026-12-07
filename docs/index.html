@@ -71,6 +71,15 @@
   .bar .v { text-align: right; color: #ccc; }
   #menuHint { font-size: 13px; color: #bbb; margin-top: 8px; padding: 8px 10px; background: #181818; border-radius: 10px; white-space: pre-line; }
   #menuHint b { color: #8ab4f8; font-weight: 600; }
+  #todo { margin-top: 8px; }
+  .todo { background: #0d2338; border: 1px solid #1e88e5; border-radius: 12px; padding: 9px 12px; margin: 6px 0; }
+  .todo .path { font-size: 13px; color: #bcd; line-height: 1.35; }
+  .todo .path b { color: #fff; }
+  .todo .nr { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 10px; background: #1e88e5; color: #fff; font-weight: 700; font-size: 12px; margin-right: 6px; }
+  .todo .act { font-size: 22px; font-weight: 700; color: var(--warn); margin-top: 2px; }
+  .todo .act span { font-size: 14px; font-weight: 400; color: #ccc; margin-left: 6px; }
+  .optHead { font-size: 12px; color: #999; margin: 8px 0 0; }
+  .todoNote { font-size: 12px; color: #8a8a8a; margin-top: 2px; }
   #more { margin: 8px 0 0; padding: 8px 12px; }
   #details { white-space: pre-line; font-size: 13px; color: #bbb; margin-top: 6px; }
   #panel .row button { padding: 10px 8px; font-size: 14px; }
@@ -142,6 +151,7 @@
       <div id="gaugeLbl"><span></span><span></span><span></span></div>
     </div>
     <div id="viz"></div>
+    <div id="todo" hidden></div>
     <div id="menuHint" hidden></div>
     <details id="more" hidden><summary>Details</summary><div id="details"></div></details>
     <div class="row">
@@ -178,8 +188,8 @@
 </div>
 
 <script src="jsQR.js"></script>
-<script src="measure.js?v=3"></script>
-<script src="profiles.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="measure.js?v=4"></script>
+<script src="profiles.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

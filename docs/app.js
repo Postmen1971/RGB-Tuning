@@ -36,6 +36,26 @@ function signed(v, d) {
   var a = Math.abs(v), zero = Number(a.toFixed(d)) === 0;
   return (zero ? '±' : v > 0 ? '+' : '−') + M.fmt(a, d);
 }
+function menuPath(key) { var m = MENU[key]; return m ? m.path.concat([m.item]) : []; }
+// Anweisung als Kasten: Menüweg, dann „◀ 3× drücken (Wert senken)“
+function todoHtml(list) {
+  if (!list || !list.length) return '';
+  var req = list.filter(function (t) { return !t.optional; }), opt = list.filter(function (t) { return t.optional; });
+  function one(t, nr) {
+    var m = MENU[t.key]; if (!m) return '';
+    var p = menuPath(t.key), word = t.dir > 0 ? (m.up || 'Wert erhöhen') : (m.down || 'Wert senken');
+    return '<div class="todo"><div class="path">' + (nr ? '<span class="nr">' + nr + '</span>' : '') +
+      p.slice(0, -1).map(esc).join(' › ') + ' › <b>' + esc(p[p.length - 1]) + '</b></div>' +
+      '<div class="act">' + (t.dir > 0 ? '▶' : '◀') + ' ' + t.clicks + '× drücken <span>' + esc(word) + '</span></div></div>';
+  }
+  var h = '';
+  req.forEach(function (t, i) { h += one(t, req.length > 1 ? i + 1 : 0); });
+  if (opt.length) {
+    h += '<div class="optHead">' + (req.length ? 'Danach optional, für Feinarbeit:' : 'Optional, für Feinarbeit:') + '</div>';
+    opt.forEach(function (t) { h += one(t, 0); });
+  }
+  return h + '<div class="todoNote">Danach kurz warten: Die Seite misst neu und sagt dir, ob noch Klicks fehlen.</div>';
+}
 function each(list, fn) { Array.prototype.forEach.call(list, fn); }
 function patById(id) {
   if (!S.layout) return null;
@@ -295,7 +315,7 @@ function result(pat, a, now) {
   }
   var v = S.shown.verdict;
   setStatus(v === 'ok' && S.done[pat.id] ? (pat.id < STEPS ? 'Passt. Weiter mit ▶ auf der Fernbedienung.' : 'Passt.')
-          : v === 'up' || v === 'down' ? 'Im Bildmenü ändern, die Anzeige folgt nach etwa einer Sekunde.' : '');
+          : S.shown.todo && S.shown.todo.length && v !== 'ok' ? 'So oft drücken wie angegeben, dann kurz warten.' : '');
 }
 
 function eyeCheck(pat, now) {
@@ -340,12 +360,13 @@ function renderStep() {
   setHead(info && info.eye ? 'info' : 'plain', info && info.eye ? info.head : 'Messe …');
   $('gaugeWrap').hidden = true;
   $('viz').innerHTML = '';
+  $('todo').innerHTML = ''; $('todo').hidden = true;
   $('more').hidden = true;
   $('details').textContent = '';
   var hint = '';
   if (info) {
     if (info.eye) hint = esc(info.text) + (info.menu ? '\n\n<b>Menü:</b> ' + esc(info.menu) : '');
-    else hint = '<b>Menü:</b> ' + esc(info.menu) + '\n' + esc(info.how);
+    else hint = '<b>Menü:</b> ' + info.keys.map(function (k) { return esc(menuPath(k).join(' → ')); }).join('\n') + '\n' + esc(info.how);
     var notes = S.profile && PROFILES[S.profile].stepNotes, note = notes && notes[id];
     if (note) hint += '\n\n' + esc(note);
     if (id === 3 && !S.wbLocked) hint += '\n\nDieser Browser kann den Weißabgleich der Kamera nicht festsetzen. Gemessen wird hier nur, ob dunkle und helle Grautöne denselben Farbton haben.';
@@ -365,6 +386,9 @@ function renderResult(pat, a) {
     $('needle').style.left = (50 + 50 * clamp(a.gauge, -1, 1)) + '%';
   } else $('gaugeWrap').hidden = true;
   $('viz').innerHTML = vizHtml(a.viz);
+  var th = todoHtml(a.todo);
+  if ($('todo').innerHTML !== th) $('todo').innerHTML = th;
+  $('todo').hidden = !th;
   $('details').textContent = a.details || '';
   $('more').hidden = !a.details;
   renderPills();
@@ -396,8 +420,8 @@ function startImage(now) {
   $('step').textContent = 'Startbild erkannt';
   setHead('info', 'Jetzt ▶ auf der Fernbedienung drücken');
   setStatus('');
-  $('gaugeWrap').hidden = true; $('viz').innerHTML = ''; $('more').hidden = true;
-  $('menuHint').innerHTML = 'Mit ▶ (rechts) kommt Testbild 1: Helligkeit. Die Seite erkennt jedes Testbild automatisch und sagt dir, was du im Bildmenü ändern sollst.';
+  $('gaugeWrap').hidden = true; $('viz').innerHTML = ''; $('more').hidden = true; $('todo').hidden = true;
+  $('menuHint').innerHTML = 'Mit ▶ (rechts) kommt Testbild 1: Helligkeit. Die Seite erkennt jedes Testbild automatisch und sagt dir genau, welchen Menüpunkt du wie oft änderst.';
   $('menuHint').hidden = false;
 }
 

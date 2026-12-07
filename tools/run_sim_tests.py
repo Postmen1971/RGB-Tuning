@@ -94,7 +94,8 @@ def run(name, pid, prm, allowed, awb, tmp):
     ok = res.get("verdict") in allowed and res.get("id") == pid and ("covered" in allowed or not res.get("occl"))
     m = res.get("metric") or {}
     extra = " ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in m.items())
-    return ok, f"{res.get('verdict')}: {res.get('head')} | {extra} vis={res.get('vis')} miss={res.get('misses')} moved={res.get('moved')} ref={res.get('refined')} occl={res.get('occl')} used={res.get('used')} {sim.stdout.strip()}"
+    todo = ",".join(f"{t['key']}{'+' if t['dir'] > 0 else '-'}{t['clicks']}{'?' if t['optional'] else ''}" for t in res.get("todo") or [])
+    return ok, f"{res.get('verdict')}: {res.get('head')} [{todo}] | {extra} vis={res.get('vis')} miss={res.get('misses')} moved={res.get('moved')} ref={res.get('refined')} occl={res.get('occl')} used={res.get('used')} {sim.stdout.strip()}"
 
 
 def main():
