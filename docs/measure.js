@@ -192,6 +192,10 @@
         for (var i = 0; i < row.stripes.length; i++) {
           var s = sampleRect(img, H, row.stripes[i].rect, 10); if (!s) return null; o.stripes.push(s);
         }
+        if (row.refs) {
+          o.refs = [];
+          for (var m = 0; m < row.refs.length; m++) { var rf = sampleRect(img, H, row.refs[m].rect, 8); if (!rf) return null; o.refs.push(rf); }
+        }
       } else {
         o.patches = []; o.gaps = [];
         for (var j = 0; j < row.patches.length; j++) {
@@ -220,7 +224,7 @@
     return {
       rows: first.rows.map(function (row, ri) {
         var o = {};
-        ['stripes', 'patches', 'gaps'].forEach(function (key) {
+        ['stripes', 'patches', 'gaps', 'refs'].forEach(function (key) {
           if (!row[key]) return;
           o[key] = row[key].map(function (_, i) { return medList(readings.map(function (rd) { return rd.rows[ri][key][i]; })); });
         });
@@ -271,9 +275,9 @@
     if (!(c > 0)) return null;
     var lvl = Math.pow(s.levels[i] / 255, GAMMA);                // Sollhelligkeit der Stufe relativ zu Weiß
     var k = Math.round(c / lvl / 10) * 10, grade, text;
-    if (k >= 700) { grade = 'ok'; text = 'Raum dunkel genug.'; }
-    else if (k >= 250) { grade = 'mid'; text = 'Etwas Restlicht im Raum. Für Filmabende Licht dimmen; für TV tagsüber ist das normal.'; }
-    else { grade = 'low'; text = 'Viel Licht im Raum: Schwarz wirkt grau und dunkle Details gehen unter. Licht dimmen oder Vorhänge zu, dann neu messen. Für Messungen bei Tageslicht das TV-Profil nehmen.'; }
+    if (k >= 700) { grade = 'ok'; text = 'Raum dunkel genug. Grundhelligkeit (Helligkeitsstufe des Lasers): 5–7 reicht, Boost aus.'; }
+    else if (k >= 250) { grade = 'mid'; text = 'Etwas Restlicht im Raum (gedämpftes Licht). Grundhelligkeit: Helligkeitsstufe 7–8. Für Filmabende Licht dimmen.'; }
+    else { grade = 'low'; text = 'Viel Licht im Raum: Schwarz wirkt grau und dunkle Details gehen unter. Licht dimmen oder Vorhänge zu, dann neu messen. Bei Tageslicht: Helligkeitsstufe 9–10, bei Bedarf Boost, und das TV-Profil nehmen.'; }
     return { contrast: k, grade: grade, text: 'Raumlicht-Check: Kontrast im Raum ca. ' + k.toLocaleString('de-DE') + ' : 1. ' + text };
   }
 
@@ -348,13 +352,41 @@
     return out('ok', 'Kontrast passt', 'Helle Details bleiben erhalten. ' + maxTip, 0, 'passt');
   }
 
+  /* ------------------------------------------------------------ Kamerakurve */
+  // Handykameras haben keine sRGB-Kurve: Schatten werden angehoben, Lichter gestaucht (Smart HDR & Co.).
+  // Die Graustufen aus Schritt 3 (Codewerte 26..230 bekannt) zeigen, wie diese Kamera Helligkeit abbildet.
+  // Daraus wird eine Tabelle Kamerawert -> Signalwert, die Farbe und Weisspunkt kamera-unabhaengig macht.
+  function camCurve(reading, pat) {
+    var by = {};
+    reading.rows.forEach(function (row, ri) {
+      function add(c, level) { (by[level] = by[level] || []).push(c); }
+      row.patches.forEach(function (p, i) { add(p, pat.rows[ri].patches[i].level); });
+      row.gaps.forEach(function (q) { add(q, 128); });
+    });
+    var pts = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (lv) {
+      var l = by[lv];
+      return [lv, mean(l.map(function (c) { return c[0]; })), mean(l.map(function (c) { return c[1]; })), mean(l.map(function (c) { return c[2]; }))];
+    });
+    for (var ch = 1; ch <= 3; ch++) for (var i = 1; i < pts.length; i++) if (pts[i][ch] <= pts[i - 1][ch]) return null;  // nicht monoton: unbrauchbar
+    return { pts: pts };
+  }
+  // Kamerawert -> lineares Signal (wie GAMMA), ueber die Kurve des Kanals ch (0 R, 1 G, 2 B)
+  function curveLin(cc, code, ch) {
+    var p = cc.pts, k = ch + 1, n = p.length, lv;
+    if (code <= p[0][k]) lv = p[0][0] * Math.max(0, code) / p[0][k];                  // unterhalb: linear zur Null
+    else if (code >= p[n - 1][k]) lv = p[n - 1][0] + (p[n - 1][0] - p[n - 2][0]) * (code - p[n - 1][k]) / (p[n - 1][k] - p[n - 2][k]);
+    else for (var i = 1; i < n; i++) if (code <= p[i][k]) { lv = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * (code - p[i - 1][k]) / (p[i][k] - p[i - 1][k]); break; }
+    return Math.pow(Math.max(0, lv) / 255, GAMMA);
+  }
+
   /* ------------------------------------------------------------ Farbtemperatur */
   function evalGrey(reading, pat, opts) {
-    var items = [];
+    var items = [], gc = camCurve(reading, pat);
+    function L(v) { return gc ? curveLin(gc, v, 1) : lin(v); }   // Gruen-Kurve fuer alle Kanaele
     reading.rows.forEach(function (row, ri) {
       function add(c, level) {
-        var g = lin(c[1]); if (g <= 0) return;
-        items.push({ level: level, r: lin(c[0]) / g, b: lin(c[2]) / g });
+        var g = L(c[1]); if (g <= 0) return;
+        items.push({ level: level, r: L(c[0]) / g, b: L(c[2]) / g });
       }
       row.patches.forEach(function (p, i) { add(p, pat.rows[ri].patches[i].level); });
       row.gaps.forEach(function (q) { add(q, 128); });
@@ -441,11 +473,21 @@
   }
 
   /* ------------------------------------------------------------ Farbe (Saettigung, Farbton) */
-  function evalColor(reading, pat) {
+  function evalColor(reading, pat, opts) {
     var acc = { Bb: 0, Bc: 0, Bm: 0, Rr: 0, Rm: 0, Ry: 0 }, n = 0, camClip = false;
+    // Mit Kamerakurve aus Schritt 3: Kamerawerte zurueck in Signalwerte. Der graue Hintergrund (128) gleicht
+    // Belichtung und Weissabgleich zwischen Schritt 3 und 4 aus.
+    var cc = opts && opts.curve, refs = reading.rows[0].refs, f = [1, 1, 1];
+    if (cc && refs) {
+      for (var q = 0; q < 3; q++) {
+        var m = mean(refs.map(function (c) { return curveLin(cc, c[q], q); }));
+        f[q] = m > 0 ? Math.pow(128 / 255, GAMMA) / m : 1;
+      }
+    } else cc = null;
+    function toLin(v, q) { return cc ? curveLin(cc, v, q) * f[q] : lin(v); }
     reading.rows.forEach(function (row, ri) {
       var names = pat.rows[ri].stripes.map(function (s) { return s.name; });
-      var L = row.stripes.map(function (c) { if (Math.max(c[0], c[1], c[2]) > 243) camClip = true; return [lin(c[0]), lin(c[1]), lin(c[2])]; });
+      var L = row.stripes.map(function (c) { if (Math.max(c[0], c[1], c[2]) > 250) camClip = true; return [toLin(c[0], 0), toLin(c[1], 1), toLin(c[2], 2)]; });
       function nb(i, name) { return names[i - 1] === name ? i - 1 : names[i + 1] === name ? i + 1 : -1; }
       var iB = names.indexOf('B'), iC = names.indexOf('C'), iM = names.indexOf('M'), iR = names.indexOf('R'), iY = names.indexOf('Y');
       var gC = nb(iC, 'G'), gY = nb(iY, 'G');
@@ -577,12 +619,12 @@
       case 'black': return evalBlack(reading, pat);
       case 'white': return evalWhite(reading, pat);
       case 'grey': return evalGrey(reading, pat, opts);
-      case 'color': return evalColor(reading, pat);
+      case 'color': return evalColor(reading, pat, opts);
     }
     return null;
   }
 
   var api = { lin: lin, Y: Y, locate: locate, sampleRect: sampleRect, read: read, average: average,
-              evaluate: evaluate, detect: detect, occluded: occluded, fmt: fmt };
+              evaluate: evaluate, detect: detect, occluded: occluded, camCurve: camCurve, fmt: fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RGBT = api;
 })(this);

@@ -155,7 +155,7 @@ def make_start():
            font=font(36), fill=(225, 225, 225), anchor="mm")
     d.text((W / 2, 960), "Auf dem Handy dein Profil wählen (Film, TV, Sport, Gaming)",
            font=font(34), fill=(190, 190, 190), anchor="mm")
-    d.text((W / 2, 1015), "Dann hier mit  ▶  durch die 6 Testbilder schalten",
+    d.text((W / 2, 1015), "▶ = nächstes Testbild   ·   OK = Automatik-Durchlauf",
            font=font(34), fill=(190, 190, 190), anchor="mm")
     for i, c in enumerate([(229, 57, 53), (67, 160, 71), (30, 136, 229)]):
         d.rectangle([W // 2 - 90 + i * 60, 205, W // 2 - 90 + i * 60 + 50, 213], fill=c)
@@ -246,6 +246,8 @@ def make_color():
             stripes.append({"name": n, "color": COLORS[n], "rect": [r4(cx), r4(y), r4(sw * 0.58), r4(sh * 0.6)]})
             x += sw
         rows.append({"stripes": stripes})
+    # Grauer Hintergrund (128) links und rechts vom QR-Code: Bezug fuer Belichtung und Weissabgleich der Kamera
+    rows[0]["refs"] = [{"rect": [-1.33, 0.0, 0.4, 0.6], "level": 128}, {"rect": [1.33, 0.0, 0.4, 0.6], "level": 128}]
     draw_fiducials(d, 0)
     paste_center(im, marker(PREFIX + "4"))
     return im, {"id": 4, "key": "color", "title": "Farbe", "rows": rows, "fid": fid_layout(True), "img": img_bounds()}

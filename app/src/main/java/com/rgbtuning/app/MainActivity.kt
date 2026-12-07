@@ -82,23 +82,62 @@ class MainActivity : Activity() {
             return
         }
         // Die Beschriftung sitzt links mittig (siehe Layout): dort liegen auf den Messbildern keine Messfelder
-        label.text = "$index/${count - 1} · ${titles[index]}\n◀ ▶ wechseln"
+        label.text = "$index/${count - 1} · ${titles[index]}\n" + if (auto) "Automatik läuft" else "◀ ▶ wechseln"
         label.alpha = 1f
         label.postDelayed(hideLabel, 2500L)
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean = when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_PAGE_DOWN,
-        KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { show(index + 1); true }
-        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_PAGE_UP,
-        KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_REWIND -> { show(index - 1); true }
-        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_DPAD_DOWN -> { show(index); true }
-        else -> super.onKeyDown(keyCode, event)
+    /**
+     * Automatik-Durchlauf (wie bei Samsungs Handy-Kalibrierung): OK auf dem Startbild zeigt die vier
+     * Messbilder nacheinander fuer je AUTO_MS, das Handy misst mit und listet am Ende alle Aenderungen.
+     * Jede Taste beendet die Automatik.
+     */
+    private var auto = false
+    private val autoStep = object : Runnable {
+        override fun run() {
+            if (!auto) return
+            if (index in 1..3) { show(index + 1); image.postDelayed(this, AUTO_MS) }
+            else { auto = false; show(titles.size - 1) }     // Ende: Kontrollbild
+        }
+    }
+
+    private fun startAuto() {
+        auto = true
+        show(1)
+        image.postDelayed(autoStep, AUTO_MS)
+    }
+
+    private fun stopAuto() {
+        auto = false
+        image.removeCallbacks(autoStep)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val wasAuto = auto
+        if (keyCode != KeyEvent.KEYCODE_BACK) stopAuto()
+        return when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { show(index + 1); true }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_PAGE_UP,
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_REWIND -> { show(index - 1); true }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                if (index == 0 && !wasAuto) startAuto() else show(index); true
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { show(index); true }
+            KeyEvent.KEYCODE_BACK -> { if (wasAuto) { stopAuto(); show(0); true } else super.onKeyDown(keyCode, event) }
+            else -> super.onKeyDown(keyCode, event)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        stopAuto()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("index", index)
     }
+
+    companion object { const val AUTO_MS = 12_000L }
 }

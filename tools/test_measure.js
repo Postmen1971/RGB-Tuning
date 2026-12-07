@@ -10,6 +10,8 @@ const layout = JSON.parse(fs.readFileSync(path.join(docs, 'layout.json'), 'utf8'
 
 const [prefix, nStr, ...flags] = process.argv.slice(2);
 const opts = { wbLocked: !flags.includes('awb') };
+const flag = k => { const f = flags.find(x => x.startsWith(k + '=')); return f && f.slice(k.length + 1); };
+if (flag('curve') && fs.existsSync(flag('curve'))) opts.curve = JSON.parse(fs.readFileSync(flag('curve'), 'utf8'));
 const readings = [];
 let id = null, misses = 0, H = null, prevH = null, moved = 0, refined = 0, occl = 0;
 for (let f = 0; f < Number(nStr); f++) {
@@ -38,7 +40,10 @@ if (!readings.length) {
   console.log(JSON.stringify({ id, verdict: occl ? 'covered' : 'none', head: occl ? 'verdeckt' : 'keine Messung', misses, moved, occl }));
 } else {
   const pat = layout.patterns.find(p => p.id === id);
-  const a = M.evaluate(pat, M.average(readings), opts);
+  const avg = M.average(readings);
+  // wie in der App: Graustufen aus Schritt 3 liefern die Kamerakurve fuer Schritt 4
+  if (flag('dumpcurve') && pat.key === 'grey') fs.writeFileSync(flag('dumpcurve'), JSON.stringify(M.camCurve(avg, pat)));
+  const a = M.evaluate(pat, avg, opts);
   console.log(JSON.stringify({ id, misses, moved, refined, occl, used: readings.length, verdict: a.verdict, head: a.head, summary: a.summary,
     metric: a.metric, todo: a.todo, room: a.room && a.room.contrast, vis: a.viz && a.viz.vis ? a.viz.vis.map(v => (v ? 1 : 0)).join('') : undefined }));
 }

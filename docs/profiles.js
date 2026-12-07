@@ -23,12 +23,12 @@ var PROFILES = {
       'Bildmodus: <b>Standard</b>. Ein eigener Modus, damit deine Film-Werte erhalten bleiben. Ab Werk ist er sehr kühl, deshalb Farbtemperatur auf D65.',
       'Farbtemperatur: <b>D65</b>',
       'Gamma: <b>2.2</b> (für Räume mit etwas Licht)',
-      'Helligkeitsstufe (Laser): <b>8–10</b>, Boost nach Bedarf',
+      'Helligkeitsstufe (Laser): tagsüber <b>9–10</b> (Boost nach Bedarf), abends bei gedämpftem Licht <b>7–8</b>. Schritt 1 sagt dir nach dem Raumlicht-Check, was passt.',
       'MEMC: <b>Niedrig</b> (optional, macht TV-Sendungen ruhiger)',
       'Rauschunterdrückung: <b>Niedrig</b> (hilft bei TV und schwachen Streams)',
       'Miss bei dem Licht, bei dem du schaust. Die Kamera sieht dann dasselbe wie du.'
     ],
-    fields: { mode: 'Standard', temp: 'D65', gamma: '2.2', laser: '8–10', memc: 'Niedrig', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
+    fields: { mode: 'Standard', temp: 'D65', gamma: '2.2', laser: 'Tag 9–10, gedämpft 7–8', memc: 'Niedrig', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
     stepNotes: { 1: 'Bei Licht im Raum empfiehlt die Seite oft eine höhere Helligkeit als im Film-Profil. Das ist richtig so, sonst gehen Schatten im Restlicht unter.' }
   },
   sport: {
@@ -37,13 +37,13 @@ var PROFILES = {
       'Bildmodus: <b>Sport</b>',
       'Farbtemperatur: <b>D65</b>',
       'Gamma: <b>2.2</b>',
-      'Helligkeitsstufe (Laser): <b>10</b>, Boost an (tagsüber)',
+      'Helligkeitsstufe (Laser): tagsüber <b>10</b> mit Boost, abends bei gedämpftem Licht <b>8</b> ohne Boost',
       'MEMC: <b>Mittel</b> für flüssige Kameraschwenks. „Hoch“ erzeugt eher Schlieren um Spieler und Ball.',
       'Rauschunterdrückung: <b>Niedrig</b>',
       'Nach der Messung darf die Sättigung 1–2 Schritte höher, wenn dir der Rasen zu blass ist. Mehr nicht, sonst werden Gesichter rot.',
       'Miss bei dem Licht, bei dem du Sport schaust.'
     ],
-    fields: { mode: 'Sport', temp: 'D65', gamma: '2.2', laser: '10 + Boost', memc: 'Mittel', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
+    fields: { mode: 'Sport', temp: 'D65', gamma: '2.2', laser: 'Tag 10 + Boost, gedämpft 8', memc: 'Mittel', nr: 'Niedrig', dyn: 'Aus', dble: 'Aus' },
     stepNotes: { 1: 'Bei Licht im Raum empfiehlt die Seite oft eine höhere Helligkeit als im Film-Profil. Das ist richtig so.',
                  4: 'Sport: Wenn ✓ erscheint, darfst du 1–2 Schritte höher gehen, bis der Rasen kräftig wirkt. Mehr nicht, sonst werden Gesichter rot.' }
   },

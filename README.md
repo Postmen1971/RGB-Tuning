@@ -9,7 +9,7 @@ Abgestimmt auf den **XGIMI Horizon 20 Pro** (RGB-Laser, Google TV), läuft aber 
 2. App starten. Auf dem Startbild ist ein QR-Code.
 3. QR-Code mit der normalen Kamera vom **iPhone oder Android-Handy** scannen. Es öffnet sich die Messseite <https://postmen1971.github.io/RGB-Tuning/> (keine Installation nötig).
 4. Profil wählen (Film, TV & Serien, Sport, Gaming), die Vorbereitung im Bildmenü erledigen, „Kamera starten“.
-5. Mit **▶** auf der Fernbedienung durch die 6 Testbilder schalten. Das Handy erkennt jedes Bild am kleinen QR-Code in der Mitte und sagt dir genau, was zu tun ist, zum Beispiel:
+5. Mit **▶** auf der Fernbedienung durch die 6 Testbilder schalten, oder mit **OK** auf dem Startbild den Automatik-Durchlauf starten (je Messbild 12 s, am Ende listet das Handy alle Änderungen auf). Das Handy erkennt jedes Bild am kleinen QR-Code in der Mitte und sagt dir genau, was zu tun ist, zum Beispiel:
    > Zahnrad-Taste › Bildeinstellungen › Erweiterte Einstellungen › Weißabgleich › 2-Punkt › **Rot-Gain** – **◀ 3× drücken**
 
    Danach misst die Seite neu und sagt die restlichen Klicks an, bis ✓ erscheint.

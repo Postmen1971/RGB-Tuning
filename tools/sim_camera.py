@@ -22,7 +22,7 @@ CW, CH = 1280, 720
 def params(argv):
     p = dict(offset=0.0, gain=1.0, sat=1.0, tint=0.0, wb="1,1,1", gamma=2.4, floor=1 / 1300, boost=0.0,
              uni=0.12, grad=0.06, ambient=0.0, size=1000.0, yaw=0.08, roll=3.0, xtalk=1.0, awb=0,
-             noise=0.8, band=0.02, emax=300.0, seed=1, menu="", shoulder=0.0)
+             noise=0.8, band=0.02, emax=300.0, seed=1, menu="", shoulder=0.0, curve=1.0)
     for a in argv:
         k, v = a.split("=", 1)
         p[k] = v if k in ("wb", "menu") else float(v)
@@ -133,6 +133,8 @@ def camera(L, p, rng):
         rows = np.arange(CH)[:, None, None]
         ph = rng.uniform(0, 2 * np.pi, 3)
         C = C * (1 + p["band"] * np.sin(2 * np.pi * rows / 37.0 + ph))
+    if p.get("curve", 1.0) != 1.0:  # Handy-Tonkurve: Schatten angehoben / abgesenkt
+        C = np.clip(C, 0, None) ** p["curve"]
     if p.get("shoulder"):          # Handy-Tonkurve: Lichter gestaucht (wie Smart HDR)
         sh = p["shoulder"]
         C = (1 + sh) * C / (1 + sh * C)

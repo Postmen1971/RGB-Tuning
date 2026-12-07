@@ -264,7 +264,11 @@ function tick(now) {
   S.readings.push(r);
   if (S.readings.length > 8) S.readings.shift();
   if (S.readings.length < 4) { setStatus(H.unitPx < 80 ? 'Messe … Für genauere Werte etwas näher heran.' : 'Messe …'); return; }
-  var a = M.evaluate(pat, M.average(S.readings), { wbLocked: S.wbLocked });
+  var avg = M.average(S.readings);
+  // Schritt 3 vermisst nebenbei die Tonkurve dieser Handykamera, Schritt 4 rechnet sie heraus
+  if (pat.key === 'grey') { var cc = M.camCurve(avg, pat); if (cc) S.camCurve = cc; }
+  var a = M.evaluate(pat, avg, { wbLocked: S.wbLocked, curve: S.camCurve });
+  if (a && pat.key === 'color' && !S.camCurve && a.details) a.details += '\n\nTipp: Erst Schritt 3 (Farbtemperatur) messen. Dabei vermisst die Seite die Kamera, die Farbmessung wird dann genauer.';
   if (a) result(pat, a, now);
 }
 
@@ -285,7 +289,7 @@ function similar(a, b) {
 
 function enterPattern(pat, now) {
   S.current = pat.id; S.since = now; S.readings = []; S.prevH = null; S.goodH = null; S.goodRead = null;
-  S.cand = ''; S.candN = 0; S.shown = null; S.okSince = 0; S.stuckSince = 0; S.occlSince = 0; S.movingSince = 0; S.eyeSince = 0;
+  S.cand = ''; S.candN = 0; S.shown = null; S.okSince = 0; S.stuckSince = 0; S.summaryShown = false; S.occlSince = 0; S.movingSince = 0; S.eyeSince = 0;
   if (S.ev) setEv(0);
   renderStep();
 }
@@ -304,7 +308,7 @@ function result(pat, a, now) {
       var prev = S.results[pat.id];          // Vorher-Wert: erste Messung dieser Sitzung
       S.results[pat.id] = { verdict: a.verdict, head: a.head, summary: a.summary, t: now, date: Date.now(),
         before: prev ? prev.before : a.summary, beforeOk: prev ? prev.beforeOk : a.verdict === 'ok',
-        room: a.room ? a.room.contrast : prev && prev.room };
+        room: a.room ? a.room.contrast : prev && prev.room, todo: a.verdict === 'ok' ? null : a.todo || null };
       if ((changed || (a.room && !(prev && prev.room))) && S.profile) save('results.' + S.profile, S.results);
     }
     renderResult(pat, a);
@@ -335,7 +339,25 @@ function result(pat, a, now) {
           : S.shown.todo && S.shown.todo.length && v !== 'ok' ? 'So oft drücken wie angegeben, dann kurz warten.' : '');
 }
 
+// Zusammenfassung wie nach Samsungs Kalibrierung: alle Änderungen aus den Schritten 1–4 auf einen Blick
+function summaryHtml() {
+  var h = '', any = false;
+  [1, 2, 3, 4].forEach(function (i) {
+    var r = S.results[i], t = STEP_INFO[i] ? STEP_INFO[i].title : 'Schritt ' + i;
+    if (!r) { h += '<div class="optHead">' + i + ' · ' + esc(t) + ': noch nicht gemessen</div>'; return; }
+    any = true;
+    h += '<div class="optHead">' + (r.verdict === 'ok' ? '✓ ' : '') + i + ' · ' + esc(t) + ': ' + esc(r.summary || r.head) + '</div>';
+    if (r.verdict !== 'ok' && r.todo) h += todoHtml(r.todo).replace(/<div class="todoNote">[\s\S]*$/, '');
+  });
+  return any ? '<div class="optHead"><b>Alle Änderungen aus deiner Messung</b></div>' + h +
+    '<div class="todoNote">Alles eingestellt? Dann mit OK auf dem Startbild noch einmal den Automatik-Durchlauf starten und prüfen.</div>' : '';
+}
+
 function eyeCheck(pat, now) {
+  if (pat.key === 'check' && !S.summaryShown) {
+    var sh = summaryHtml();
+    if (sh) { $('todo').innerHTML = sh; $('todo').hidden = false; S.summaryShown = true; }
+  }
   if (!S.eyeSince) S.eyeSince = now;
   setStatus('');
   if (now - S.eyeSince > 3000 && !S.done[pat.id]) { S.done[pat.id] = true; renderPills(); }
