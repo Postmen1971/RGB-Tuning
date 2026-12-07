@@ -285,7 +285,7 @@ function similar(a, b) {
 
 function enterPattern(pat, now) {
   S.current = pat.id; S.since = now; S.readings = []; S.prevH = null; S.goodH = null; S.goodRead = null;
-  S.cand = ''; S.candN = 0; S.shown = null; S.okSince = 0; S.occlSince = 0; S.movingSince = 0; S.eyeSince = 0;
+  S.cand = ''; S.candN = 0; S.shown = null; S.okSince = 0; S.stuckSince = 0; S.occlSince = 0; S.movingSince = 0; S.eyeSince = 0;
   if (S.ev) setEv(0);
   renderStep();
 }
@@ -322,6 +322,15 @@ function result(pat, a, now) {
     if (S.done[pat.id]) { S.done[pat.id] = false; renderPills(); }
   }
   var v = S.shown.verdict;
+  // Gleiches Nicht-OK-Urteil lange unveraendert (Regler am Anschlag?): als bestmoeglich akzeptieren, weiter erlauben
+  if (v === 'ok') S.stuckSince = 0;
+  else if (!S.stuckSince || S.stuckKey !== S.shown.key) { S.stuckSince = now; S.stuckKey = S.shown.key; }
+  if (v !== 'ok' && now - S.stuckSince > 20000) {
+    if (!S.done[pat.id]) { S.done[pat.id] = true; renderPills(); }
+    setStatus('Ändert sich nichts mehr, weil der Regler schon am Anschlag ist? Dann ist das hier das Bestmögliche. Einfach mit ▶ weitergehen.' +
+      (pat.id === 2 ? ' Tipp: Bleibt „Kontrast senken“ trotz Kontrast 0, ist meist die Kamera übersteuert. Näher heran gehen oder die Laser-Helligkeitsstufe 1–2 Stufen senken hilft.' : ''), true);
+    return;
+  }
   setStatus(v === 'ok' && S.done[pat.id] ? (pat.id < STEPS ? 'Passt. Weiter mit ▶ auf der Fernbedienung.' : 'Passt.')
           : S.shown.todo && S.shown.todo.length && v !== 'ok' ? 'So oft drücken wie angegeben, dann kurz warten.' : '');
 }
