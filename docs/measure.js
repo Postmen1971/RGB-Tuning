@@ -364,6 +364,22 @@
     }
     offStep(trR, 'offsetR'); offStep(trB, 'offsetB');
     var trackInfo = 'Gleichmäßigkeit dunkel/hell: Rot ' + fmt(trR, 2) + ', Blau ' + fmt(trB, 2) + ' (ideal 1,00)';
+    // Ausleuchtung: die 10 grauen Luecken (alle 50 %) verteilt ueber das Bild
+    var gl = [], gr = [];
+    reading.rows.forEach(function (row) {
+      row.gaps.forEach(function (q, i) {
+        var l = [lin(q[0]), lin(q[1]), lin(q[2])];
+        gl.push(Ylin(q));
+        if (i === 0) gr.push({ side: -1, r: l[0] / l[1], b: l[2] / l[1] });
+        if (i === row.gaps.length - 1) gr.push({ side: 1, r: l[0] / l[1], b: l[2] / l[1] });
+      });
+    });
+    var uni = Math.min.apply(null, gl) / Math.max.apply(null, gl);
+    function sideAvg(sd, k) { return mean(gr.filter(function (g) { return g.side === sd; }).map(function (g) { return g[k]; })); }
+    var lrR = sideAvg(1, 'r') / sideAvg(-1, 'r'), lrB = sideAvg(1, 'b') / sideAvg(-1, 'b');
+    trackInfo += '\nAusleuchtung (dunkelste/hellste Stelle): ' + Math.round(uni * 100) + ' %' +
+      (uni < 0.75 ? ' (eher ungleichmäßig; teils auch Randabdunklung der Handykamera)' : '') +
+      (Math.abs(lrR - 1) > 0.08 || Math.abs(lrB - 1) > 0.08 ? '\nFarbton links und rechts unterschiedlich: Wand/Leinwand prüfen (farbige Wand, Licht von einer Seite).' : '');
     var res = { viz: { type: 'wb', r: rh, b: bh, locked: !!opts.wbLocked }, metric: { r: rh, b: bh, trR: trR, trB: trB }, gaugeLabels: ['kühl', 'D65', 'warm'] };
 
     if (!opts.wbLocked) {
@@ -377,7 +393,9 @@
       if (offTodo.length) res.todo = offTodo;
       return res;
     }
-    var dr = rh - 1, db = bh - 1, tol = 0.04;
+    // Toleranz bewusst grosszuegig: Handykameras sehen schmalbandiges Laserlicht nicht exakt wie das Auge
+    // (Tests des Apple-TV-Farbabgleichs zeigen typische Verschiebungen ins Blaeuliche).
+    var dr = rh - 1, db = bh - 1, tol = 0.06;
     var gR = Math.pow(rh, -1 / GAMMA), gB = Math.pow(bh, -1 / GAMMA), m = Math.max(gR, 1, gB);
     function p(x) { var v = Math.round((x / m - 1) * 100); return v === 0 ? '±0 %' : '−' + Math.abs(v) + ' %'; }
     var gains = 'Gain-Korrektur (2-Punkt-Weißabgleich, nur absenken): Rot ' + p(gR) + ', Grün ' + p(1) + ', Blau ' + p(gB) + '.\nIn kleinen Schritten ändern und die Anzeige beobachten.';

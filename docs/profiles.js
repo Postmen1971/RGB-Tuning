@@ -88,6 +88,7 @@ var MENU = {
 };
 
 var COMMON_PREP = [
+  'Vor der ersten Messung die Bildeinstellungen des gewählten Modus <b>zurücksetzen</b> (Werkseinstellung, so macht es auch Samsung bei der Handy-Kalibrierung). So startest du von einer sauberen Basis.',
   'Dynamischer Kontrast und KI-Bildoptimierung: <b>Aus</b>. Beide verändern das Bild je nach Szene und verfälschen die Messung.',
   'Dynamische Schwarzwertverbesserung (DBLE): für die Messung <b>Aus</b>.',
   'High-Power-Modus: <b>Aus</b> (laut Tests Grünstich und laut).',
@@ -116,7 +117,7 @@ var STEP_INFO = {
   2: { title: 'Kontrast', keys: ['contrast'],
        how: 'So hoch wie möglich, ohne dass helle Stufen verschwinden. Danach Schritt 1 kurz gegenprüfen.' },
   3: { title: 'Farbtemperatur', keys: ['colortemp', 'gainR'],
-       how: 'Zuerst Farbtemperatur auf D65 stellen. Den 11-Punkt-Weißabgleich nicht anfassen (alle Punkte 0). Die Seite sagt dir dann, welchen Gain du im 2-Punkt-Weißabgleich wie oft senkst. Bei RGB-Laser sieht die Handykamera Weiß etwas anders als dein Auge: Wirkt Weiß für dich neutral, ist es gut.' },
+       how: 'Zuerst Farbtemperatur auf D65 stellen. Den 11-Punkt-Weißabgleich nicht anfassen (alle Punkte 0). Die Seite sagt dir dann, welchen Gain du im 2-Punkt-Weißabgleich wie oft senkst. Bei RGB-Laser sieht die Handykamera Weiß etwas anders als dein Auge (Profi-Tests des Apple-TV-Farbabgleichs zeigen bei Handykameras oft einen Blaustich). Deshalb nur wenige Klicks: Wirkt Weiß für dich neutral, ist es gut, und im Zweifel ist reines D65 besser als eine große Korrektur.' },
   4: { title: 'Farbe', keys: ['saturation'],
        how: 'Die Seite sagt dir, wie oft du die Sättigung änderst, bis ✓ erscheint.' },
   5: { title: 'Schärfe & Fokus', menu: 'Zahnrad-Taste → Bildeinstellungen → Schärfe · Fokus: Zahnrad-Taste → Projektor', eye: true,
