@@ -306,10 +306,24 @@
   }
 
   function evalWhite(reading, pat) {
-    var s = stairData(reading, pat, -1, 0.012), v = s.vis, last = -1;
-    for (var i = 0; i < v.length; i++) { if (v[i]) last = i; else break; }
-    var info = 'Sichtbar für die Kamera: Stufe 1 bis ' + (last + 1) + ' von 8.\nZiel: mindestens bis Stufe 6 (' + pct(s.levels[5]) + ').\n' +
+    var s = stairData(reading, pat, -1, 0.012), last = -1, i;
+    // Handykameras stauchen die Lichter (Tonkurve, Smart HDR). Deshalb nicht den absoluten Abstand zum Weiss
+    // bewerten, sondern das Verhaeltnis der Stufen zueinander: Eine glatte Kamerakurve skaliert alle Stufen
+    // gleich, ein clippender Beamer laesst die hellen Stufen gegenueber Stufe 1 einbrechen.
+    function expct(level) { return 1 - Math.pow(level / 255, 2.2); }
+    var k = s.d[0] / expct(s.levels[0]), unres = 0, v = [];
+    for (i = 0; i < s.d.length; i++) {
+      var want = k * expct(s.levels[i]);
+      if (want < 2.5 * s.T) { v.push(true); unres++; continue; }      // fuer die Kamera zu fein: nicht bestrafen
+      v.push(s.d[i] >= 0.5 * want);
+    }
+    // Hebt sich selbst Stufe 1 (92 %) kaum ab, clippt der Beamer stark: dann die direkte Sichtbarkeit nehmen
+    if (s.d[0] < 4 * s.T) { v = s.vis; unres = 0; }
+    for (i = 0; i < v.length; i++) { if (v[i]) last = i; else break; }
+    var info = 'Erhalten: Stufe 1 bis ' + (last + 1) + ' von 8' + (unres ? ' (' + unres + ' Stufen für die Kamera zu fein)' : '') +
+      '.\nZiel: mindestens bis Stufe 6 (' + pct(s.levels[5]) + ').\n' +
       'Unterschied zum Weiß: ' + s.con.map(function (x) { return fmt(x * 100) + ' %'; }).join(' / ');
+    s.vis = v;
     var res = { viz: { type: 'steps', kind: 'white', levels: s.levels, vis: v }, metric: { last: last } };
     function out(verdict, head, text, gauge, sum) {
       res.verdict = verdict; res.head = head; res.details = text + '\n\n' + info; res.gauge = gauge; res.summary = sum; return res;
